@@ -46,20 +46,21 @@ export const projects = [
   },
   {
     name: "Aegis",
-    kind: ["ai"],
+    kind: ["ai", "web"],
     year: "2026",
-    blurb: "An MCP server that audits the 'blast radius' of AI agents — mapping their full capability graph across every connected tool, detecting toxic permission combinations, and auto-applying a policy fix before a dangerous connection ships to production.",
+    blurb: "An MCP server that audits the 'blast radius' of AI agents — mapping their full capability graph across every connected tool, detecting toxic permission combinations, and fixing them before a dangerous connection ships. Live on NitroCloud, with a no-login web playground to try it in the browser.",
     role: "Team Lead — TeamX (team project)",
     award: "1st Place — NitroStack × MCP To The Moon Buildathon, 806 participants · Aug 2026",
-    why: "Wiring agents into Gmail, databases, Slack and file systems looks safe one connection at a time — but the combinations open real attack paths, the kind that leaked private GitHub repos and database tokens in 2026. Aegis maps the graph and flags the 'lethal trifecta' — private-data access, untrusted-content exposure, external communication — before it ships.",
+    why: "Wiring agents into Gmail, databases, Slack and file systems looks safe one connection at a time — but the combinations open real attack paths, the kind behind the Supabase MCP leak and the postmark-mcp compromise. Aegis maps the graph and flags those combinations before they ship.",
     features: [
-      "Deterministic graph traversal — no LLM in the detection path, so attack-path detection can't be prompt-injected or hallucinate",
-      "Detects toxic permission combinations, e.g. read-private-data + send-external, the exact pattern behind 2026 MCP breaches at GitHub, Cursor and Asana",
-      "Four MCP tools — connect_tool, get_capability_graph, detect_attack_paths, apply_policy_fix — cover audit through remediation",
-      "Live capability-graph visualization in React Flow, so risky permission paths are visible, not buried in logs"
+      "Deterministic graph traversal — no LLM in the detection path, so attack-path detection costs zero tokens and can't be prompt-injected or hallucinate",
+      "Four MCP tools — connect_tool, get_capability_graph, detect_attack_paths, apply_policy_fix — cover audit through remediation; a fix can remove a single permission, like narrowing an OAuth scope, instead of disconnecting the tool",
+      "Web playground running the same engine in the browser: ranked fixes with a before-and-after view, undo, fleet audits, import of an MCP config, and shareable links",
+      "Live capability graph in React Flow, so risky paths are visible, not buried in logs; Playwright + axe tests, Lighthouse accessibility 100"
     ],
-    tech: ["TypeScript", "MCP", "React Flow", "NitroStack SDK"],
+    tech: ["TypeScript", "MCP", "NitroStack SDK", "React", "React Flow", "Zustand", "Tailwind CSS", "Playwright"],
     links: {
+      live: "https://aegis-playground.vercel.app",
       github: "https://github.com/prince-rai88/aegis-mcp"
     },
     image: "/assets/projects/aegis.jpg"
