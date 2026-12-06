@@ -44,6 +44,13 @@ export const education = [
 // /public/assets/certs/ or an external verification link.
 export const certifications = [
   {
+    name: "Certificate of Appreciation — In-House Project Development",
+    issuer: "Dept. of Networking & Communications · SRMIST",
+    period: "Nov 2026",
+    desc: "Designed and built two full-stack apps for the department (Jul–Nov 2026), in a team of three under Dr. Angayarkanni S A: the NWC Publication Tracker for recording and tracking the department's research publications, and an Interactive Crossword Generator that lets faculty run class puzzles with automated reports on student performance.",
+    url: "/assets/certs/inhouse-project-nwc-srmist.jpg"
+  },
+  {
     name: "1st Place — NitroStack × MCP To The Moon Buildathon",
     issuer: "NitroStack · SRMIST (806 participants)",
     period: "Aug 2026",
