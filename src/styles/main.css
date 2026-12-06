@@ -433,6 +433,10 @@ html.menu-open { overflow: hidden; }
   text-transform: uppercase;
 }
 .hero__line { display: block; }
+/* one line on wide screens; on phones it breaks after "things" instead
+   of stranding "web —" on a row of its own */
+.hero__pair > span { display: inline-block; }
+@media (max-width: 600px) { .hero__pair > span { display: block; } }
 .hero__line--dim { color: var(--muted); }
 
 /* Next steps under the statement */
