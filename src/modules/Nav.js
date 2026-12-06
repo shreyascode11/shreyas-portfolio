@@ -29,7 +29,7 @@ export class Nav {
       if (this.smoothScroll) {
         this.smoothScroll.scrollTo(0, { duration: 1.6 });
       } else {
-        window.scrollTo({ top: 0 });
+        window.scrollTo({ top: 0, behavior: this.reducedMotion ? 'auto' : 'smooth' });
       }
       // Keyboard users land on the logo, not lost at the bottom
       document.querySelector('.nav__logo')?.focus({ preventScroll: true });

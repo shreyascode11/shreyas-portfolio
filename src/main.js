@@ -62,6 +62,35 @@ function supportsWebGL() {
 const useHeroGL = !reducedMotion && supportsWebGL();
 const useDistortion = useHeroGL && !isTouch;
 
+// Phones: the address bar sliding in/out (it reappears as you scroll up)
+// fires height-only "resize" events many times a second. Recomputing
+// every scroll animation and rebuilding the WebGL canvas on each one is
+// what made scrolling judder and stick. Ignore those: ScrollTrigger is
+// told to, and our own resize work only runs when the width changes.
+ScrollTrigger.config({ ignoreMobileResize: true });
+/** Run `fn` on real resizes only — not for a phone's toolbar showing or
+ *  hiding (height-only changes on touch). Each caller keeps its own width. */
+function onRealResize(fn) {
+  let width = window.innerWidth;
+  window.addEventListener('resize', () => {
+    if (isTouch && window.innerWidth === width) return;
+    width = window.innerWidth;
+    fn();
+  });
+}
+
+// Touch devices: skip the GPU-heavy extras that cost every scroll frame
+// on a phone — backdrop blur on fixed bars and the full-page grain layer.
+// Injected here (not inlined) so first-load HTML stays small.
+if (isTouch) {
+  document.head.insertAdjacentHTML('beforeend', `<style>
+body::after{display:none}
+.nav.is-scrolled{backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb,var(--bg) 96%,transparent)}
+.totop,.hero__cta .btn{backdrop-filter:none;-webkit-backdrop-filter:none}
+.totop{background:var(--bg)}
+</style>`);
+}
+
 // Longest the preloader will hold for WebGL, measured from boot. The
 // preloader's own intro runs about 1.2s.
 const GL_WAIT_MS = 700;
@@ -431,7 +460,7 @@ function initWordmark() {
   };
   fit();
   document.fonts?.ready.then(fit);
-  window.addEventListener('resize', fit);
+  onRealResize(fit);
   if (!reducedMotion) {
     gsap.from(el, {
       yPercent: 102,
@@ -1013,7 +1042,9 @@ async function boot() {
   const preloaderDone = preloader.start();
 
   // Smooth scroll everywhere except reduced motion (native scroll there)
-  const smoothScroll = reducedMotion ? null : new SmoothScroll();
+  // Smooth (Lenis) scrolling for wheels and trackpads only: on touch it
+  // adds nothing over native momentum scrolling and can fight it
+  const smoothScroll = reducedMotion || isTouch ? null : new SmoothScroll();
   const transition = new PageTransition(smoothScroll);
   const nav = new Nav(transition, smoothScroll, reducedMotion);
   new Menu(smoothScroll);
@@ -1078,7 +1109,7 @@ async function boot() {
     cursor?.update();
   });
 
-  window.addEventListener('resize', () => {
+  onRealResize(() => {
     hero?.resize();
     distortion?.resize();
     orbit?.resize();
