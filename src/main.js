@@ -1247,7 +1247,7 @@ async function setupCompanion() {
   };
   const spots = [
     [at('#about'), 'That’s him. He builds AI that actually ships.'],
-    [at('.stats'), '9.57 SGPA. I’m a doodle and even I’m impressed.'],
+    [at('.stats'), '9.4 CGPA. I’m a doodle and even I’m impressed.'],
     [at('[data-orbit]:not([hidden])') ?? at('.work__bar'), isTouch ? 'Psst — swipe the ring. Go on.' : 'Psst — drag the ring. Go on.'],
     [at('.work__bar'), 'Filter by AI, Web or 3D up here.'],
     ...projects.map((p) => [
