@@ -35,6 +35,7 @@ export const education = [
   {
     degree: "B.Tech — CSE, Cloud Computing",
     school: "SRM Institute of Science & Technology, Kattankulathur",
+    mark: "SRM",
     period: "Jul 2025 — Jun 2029",
     desc: "Computer Science & Engineering with a specialization in Cloud Computing — paired with AI and web development in everything I build. CGPA 9.4 / 10."
   }

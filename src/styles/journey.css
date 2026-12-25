@@ -1,0 +1,19 @@
+/* Loaded with Now.js at boot — Journey monogram badges. Site tokens only. */
+.timeline__head { display: flex; align-items: flex-start; gap: 1rem; }
+.timeline__badge {
+  flex: none;
+  display: grid; place-items: center;
+  width: 2.75rem; height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+}
+.timeline__item--group .timeline__roles { margin-left: 3.75rem; }
+.timeline__item > .timeline__desc { margin-left: 3.75rem; }
+@media (max-width: 420px) {
+  .timeline__item--group .timeline__roles,
+  .timeline__item > .timeline__desc { margin-left: 0; }
+}

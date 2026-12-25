@@ -840,11 +840,23 @@ function renderStack() {
 // Render Journey (experience + education) and Certifications from data.
 // ---------------------------------------------------------------------
 function renderProfile() {
+  // Monogram badge for an organisation: `mark` from the data, else its
+  // initials (first letters of the first two capitalised words)
+  const MARKS = { 'SRM Insider Community': 'SI', 'InAmigos Foundation (IAF)': 'IAF' };
+  const markOf = (item) => item.mark ?? MARKS[item.org ?? item.school] ??
+    (item.org ?? item.school ?? '').split(/\s+/).filter((w) => /^[A-Z]/.test(w)).slice(0, 2).map((w) => w[0]).join('');
+  const badge = (mark) => `<span class="timeline__badge mono" aria-hidden="true">${mark}</span>`;
+
   const timelineItem = (item) => `
     <li class="timeline__item">
-      <h4 class="timeline__role">${item.role ?? item.degree}</h4>
-      <span class="timeline__org mono">${item.org ?? item.school}</span>
-      <span class="timeline__period mono">${item.period}</span>
+      <div class="timeline__head">
+        ${badge(markOf(item))}
+        <div>
+          <h4 class="timeline__role">${item.role ?? item.degree}</h4>
+          <span class="timeline__org mono">${item.org ?? item.school}</span>
+          <span class="timeline__period mono">${item.period}</span>
+        </div>
+      </div>
       <p class="timeline__desc">${item.desc}</p>
     </li>`;
 
@@ -868,8 +880,13 @@ function renderProfile() {
     const to = roles[0].period.split('—')[1] ?? '';
     return `
       <li class="timeline__item timeline__item--group">
-        <h4 class="timeline__role">${org}</h4>
-        <span class="timeline__period mono">${from.trim()} — ${to.trim()} · ${roles.length} roles</span>
+        <div class="timeline__head">
+          ${badge(markOf(roles[0]))}
+          <div>
+            <h4 class="timeline__role">${org}</h4>
+            <span class="timeline__period mono">${from.trim()} — ${to.trim()} · ${roles.length} roles</span>
+          </div>
+        </div>
         <ol class="timeline__roles">
           ${roles.map((r) => `
             <li class="timeline__step${/present$/i.test(r.period.trim()) ? ' is-current' : ''}">
