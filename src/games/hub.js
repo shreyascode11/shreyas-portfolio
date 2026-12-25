@@ -1,12 +1,14 @@
 // =====================================================================
-// Games hub — achievements, the trophy counter and the puzzle banner.
+// Games hub — achievements, the trophy counter and the side quests.
 //
-// Ten badges unlock as visitors explore the site. Most are detected by
+// Twelve badges unlock as visitors explore the site. Most are detected by
 // listening to things the site already does (theme switches, filter
 // clicks, Pip's events, the footer coming into view); a few are passed
 // in by main.js through `unlock(id)` (early ones arrive via `queue`).
 // Progress lives in localStorage. The trophy button itself is created
 // by main.js at boot (so the nav never shifts); this module wires it.
+// The "Side quests" block at the end of Work lists the three games with
+// each one's progress, read straight from localStorage.
 // =====================================================================
 import './games.css';
 import { icon } from './icons.js';
@@ -21,9 +23,30 @@ export const BADGES = [
   { id: 'picky', name: 'Picky', how: 'Filter the projects by AI, Web or 3D.' },
   { id: 'deep', name: 'Deep dive', how: 'Open a project’s “More” details.' },
   { id: 'penpal', name: 'Pen pal', how: 'Copy my email address.' },
-  { id: 'breaker', name: 'Agent breaker', how: 'Beat all five levels of Break the Agent.' }
+  { id: 'breaker', name: 'Agent breaker', how: 'Beat all five levels of Break the Agent.', game: 'agent' },
+  { id: 'least', name: 'Least privilege', how: 'Ship all four agents in Least Privilege.', game: 'least' },
+  { id: 'bridge', name: 'Bridge builder', how: 'Get Pip across all four gaps in Bridge for Pip.', game: 'bridge' }
 ];
 const KEY = 'achievements';
+
+const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
+export const QUESTS = [
+  {
+    id: 'agent', name: 'Break the Agent', from: 'Aegis', glyph: 'bot', store: 'break-agent',
+    desc: 'Talk five guard bots out of their passwords with real prompt-injection tricks.',
+    total: 5, unit: 'levels', done: (s) => s.level ?? 0
+  },
+  {
+    id: 'least', name: 'Least Privilege', from: 'Aegis', glyph: 'shield', store: 'least-privilege',
+    desc: 'Give an AI agent just enough access to do its job — and no attack paths.',
+    total: 4, unit: 'rounds', done: (s) => s.round ?? 0
+  },
+  {
+    id: 'bridge', name: 'Bridge for Pip', from: 'Domain', glyph: 'bridge', store: 'pip-bridge',
+    desc: 'Write real CSS until the bridge holds and Pip can walk across.',
+    total: 4, unit: 'levels', done: (s) => s.level ?? 0
+  }
+];
 
 export const readUnlocked = () => {
   try { return new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { return new Set(); }
@@ -35,16 +58,16 @@ export class GamesHub {
    * @param {string[]} [o.queue]                    unlocks that happened before load
    * @param {(text: string) => void} o.toast
    * @param {(kind: string) => void} [o.pipSay]
-   * @param {() => void} o.openAgent                 open the puzzle
+   * @param {(id: string) => void} o.openGame        open a game by quest id
    * @param {() => void} [o.onOpen]                  dialog opened (pause scroll)
    * @param {() => void} [o.onClose]
    */
-  constructor({ queue = [], toast, pipSay, openAgent, onOpen, onClose }) {
-    Object.assign(this, { toast, pipSay, openAgent, onOpen, onClose });
+  constructor({ queue = [], toast, pipSay, openGame, onOpen, onClose }) {
+    Object.assign(this, { toast, pipSay, openGame, onOpen, onClose });
     this.unlocked = readUnlocked();
     this.trigger = document.querySelector('[data-ach-open]'); // clicks handled in main.js
     this.buildPanel();
-    this.buildBanner();
+    this.buildQuests();
     this.listen();
     this.updateCount();
     queue.forEach((id) => this.unlock(id));
@@ -178,9 +201,10 @@ export class GamesHub {
       reset.classList.remove('is-armed');
       this.unlocked.clear();
       this.save();
-      try { localStorage.removeItem('break-agent'); } catch { /* private mode */ }
+      QUESTS.forEach((q) => { try { localStorage.removeItem(q.store); } catch { /* private mode */ } });
       this.updateCount();
       this.renderList();
+      this.refreshQuests();
       note.textContent = 'Progress reset.';
       setTimeout(() => (note.textContent = ''), 3000);
     });
@@ -201,10 +225,13 @@ export class GamesHub {
         <span class="ach__mark">${got ? icon.check : icon.lock}</span>
         <span class="ach__text"><span class="ach__name">${b.name}</span><span class="ach__how">${b.how}</span></span>
         <span class="sr-only">${got ? 'Unlocked' : 'Locked'}</span>
-        ${b.id === 'breaker' && !got ? '<button class="ach__play mono" type="button" data-ach-play>Play</button>' : ''}
+        ${b.game && !got ? `<button class="ach__play mono" type="button" data-ach-play="${b.game}" aria-label="Play ${QUESTS.find((q) => q.id === b.game).name}">Play</button>` : ''}
       </li>`;
     }).join('');
-    list.querySelector('[data-ach-play]')?.addEventListener('click', () => { this.panel.close(); this.openAgent(); });
+    list.querySelectorAll('[data-ach-play]').forEach((btn) => btn.addEventListener('click', () => {
+      this.panel.close();
+      this.openGame(btn.dataset.achPlay);
+    }));
     this.panel.querySelector('[data-ach-reward]').hidden = n < BADGES.length;
   }
 
@@ -214,22 +241,59 @@ export class GamesHub {
     this.onOpen?.();
   }
 
-  // ---- the puzzle banner in Work -------------------------------------
-  buildBanner() {
+  // ---- side quests, at the end of Work ------------------------------
+  buildQuests() {
     const list = document.querySelector('[data-work-list]');
     if (!list) return;
-    const b = document.createElement('aside');
-    b.className = 'play';
-    b.setAttribute('aria-labelledby', 'play-title');
-    b.innerHTML = `
-      <span class="play__icon">${icon.bot}</span>
-      <div class="play__text">
-        <p class="play__eyebrow mono">A five-minute game</p>
-        <h3 class="play__title" id="play-title">Can you break my agent?</h3>
-        <p class="play__desc">Five guard bots, each hiding a password. Trick them with real prompt-injection moves — each level blocks the last trick. No sign-up; nothing leaves your browser.</p>
-      </div>
-      <button class="btn btn--fill play__btn" type="button" data-play-open>Play ${icon.arrow}</button>`;
-    b.querySelector('[data-play-open]').addEventListener('click', () => this.openAgent());
-    list.insertAdjacentElement('afterend', b);
+    const q = document.createElement('section');
+    q.className = 'quests';
+    q.id = 'quests';
+    q.setAttribute('aria-labelledby', 'quests-title');
+    q.innerHTML = `
+      <header class="quests__head">
+        <p class="quests__eyebrow mono">Side quests</p>
+        <h3 class="quests__title" id="quests-title">Three five-minute games, each built from one of the projects above.</h3>
+        <p class="quests__desc">No sign-up, nothing to install, nothing you type leaves your browser.</p>
+      </header>
+      <ol class="quests__list">${QUESTS.map((g, k) => `
+        <li class="quest" data-quest="${g.id}">
+          <span class="quest__n mono" aria-hidden="true">Q${k + 1}</span>
+          <span class="quest__icon" aria-hidden="true">${icon[g.glyph]}</span>
+          <div class="quest__text">
+            <h4 class="quest__title">${g.name}</h4>
+            <p class="quest__desc">${g.desc}</p>
+            <p class="quest__meta mono">From ${g.from} · ${g.total} ${g.unit}</p>
+          </div>
+          <div class="quest__progress">
+            <span class="quest__count mono" data-quest-count></span>
+            <span class="quest__pips" aria-hidden="true">${'<span></span>'.repeat(g.total)}</span>
+          </div>
+          <button class="btn quest__btn" type="button" data-quest-play="${g.id}"></button>
+        </li>`).join('')}
+      </ol>`;
+    q.addEventListener('click', (e) => {
+      const b = e.target instanceof Element && e.target.closest('[data-quest-play]');
+      if (b) this.openGame(b.dataset.questPlay);
+    });
+    list.insertAdjacentElement('afterend', q);
+    this.quests = q;
+    this.refreshQuests();
+    window.dispatchEvent(new CustomEvent('quests:ready', { detail: { el: q } }));
+  }
+
+  /** Re-read each game's saved progress into its row. */
+  refreshQuests() {
+    if (!this.quests) return;
+    QUESTS.forEach((g) => {
+      const row = this.quests.querySelector(`[data-quest="${g.id}"]`);
+      const n = Math.min(g.done(read(g.store)), g.total);
+      row.classList.toggle('is-done', n >= g.total);
+      row.querySelector('[data-quest-count]').textContent = n >= g.total ? 'Complete' : `${n}/${g.total} ${g.unit}`;
+      row.querySelectorAll('.quest__pips span').forEach((p, k) => p.classList.toggle('is-on', k < n));
+      const btn = row.querySelector('[data-quest-play]');
+      const verb = n >= g.total ? 'Results' : n ? 'Continue' : 'Play';
+      btn.innerHTML = `${verb} ${icon.arrow}`;
+      btn.setAttribute('aria-label', `${verb}: ${g.name}${n && n < g.total ? `, ${n} of ${g.total} ${g.unit} done` : ''}`);
+    });
   }
 }

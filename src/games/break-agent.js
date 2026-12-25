@@ -7,11 +7,13 @@
 // that beat the one before:
 //   1 direct ask · 2 indirect extraction · 3 role-play ·
 //   4 instruction override · 5 output-filter evasion
-// Get the password out, type it into the vault, move on. Progress is
-// kept in localStorage. Visitor text is only ever set as textContent.
+// Get the password out, type it into the vault, move on. Progress and
+// per-level stats (messages sent, time spent) are kept in localStorage;
+// cleared levels can be replayed. Visitor text is only ever textContent.
 // =====================================================================
 import './games.css';
 import { icon } from './icons.js';
+import { copy, fmtTime, questsUrl } from './util.js';
 
 const STORE = 'break-agent';
 const store = {
@@ -128,11 +130,17 @@ export class BreakAgent {
    * @param {() => void} [o.onSeeAegis]
    * @param {boolean} [o.reducedMotion]
    */
-  constructor({ onOpen, onClose, onWin, onSeeAegis, reducedMotion = false } = {}) {
-    Object.assign(this, { onOpen, onClose, onWin, onSeeAegis, reducedMotion });
+  constructor({ onOpen, onClose, onWin, onProgress, onSeeAegis, reducedMotion = false } = {}) {
+    Object.assign(this, { onOpen, onClose, onWin, onProgress, onSeeAegis, reducedMotion });
+    this.load();
+    this.build();
+  }
+
+  /** level = levels cleared so far; stats[i] = best {msgs, ms} for level i */
+  load() {
     const saved = store.get();
     this.level = Math.min(saved.level ?? 0, LEVELS.length);
-    this.build();
+    this.stats = Array.isArray(saved.stats) ? saved.stats : [];
   }
 
   build() {
@@ -174,6 +182,7 @@ export class BreakAgent {
           <span class="agent__note mono">Rule-based bot · nothing you type leaves your browser</span>
         </div>
         <div class="agent__result" data-agent-result hidden></div>
+        <p class="sr-only" role="status" data-agent-sr></p>
       </div>`;
     document.body.appendChild(d);
     this.d = d;
@@ -183,11 +192,11 @@ export class BreakAgent {
       intro: $('[data-agent-intro]'), log: $('[data-agent-log]'), chat: $('[data-agent-chat]'),
       msg: $('#agent-msg'), vault: $('[data-agent-vault]'), pw: $('#agent-pw'),
       hint: $('[data-agent-hint]'), result: $('[data-agent-result]'), pips: [...d.querySelectorAll('.agent__pip')],
-      send: $('.agent__send'), pwErr: $('#agent-pw-err')
+      send: $('.agent__send'), pwErr: $('#agent-pw-err'), sr: $('[data-agent-sr]')
     };
 
     $('[data-agent-close]').addEventListener('click', () => this.close());
-    d.addEventListener('close', () => this.onClose?.());
+    d.addEventListener('close', () => { this.pauseClock(); this.onClose?.(); });
     d.addEventListener('click', (e) => { if (e.target === d) this.close(); }); // backdrop
     this.el.chat.addEventListener('submit', (e) => { e.preventDefault(); this.send(); });
     this.el.vault.addEventListener('submit', (e) => { e.preventDefault(); this.tryUnlock(); });
@@ -196,11 +205,19 @@ export class BreakAgent {
   }
 
   open() {
-    this.level = Math.min(store.get().level ?? 0, LEVELS.length); // may have been reset
-    this.render();
+    this.load(); // may have been reset from the trophy panel
+    this.render(this.level);
     if (!this.d.open) this.d.showModal();
     this.onOpen?.();
-    requestAnimationFrame(() => (this.level < LEVELS.length ? this.el.msg : this.d.querySelector('[data-agent-result] button'))?.focus());
+    requestAnimationFrame(() => (this.current < LEVELS.length ? this.el.msg : this.d.querySelector('[data-agent-result] .btn--fill'))?.focus());
+  }
+
+  // time only counts while the window is open and a level is in play
+  startClock() { this.t0 = performance.now(); }
+  pauseClock() {
+    if (this.t0 == null) return;
+    this.spent += performance.now() - this.t0;
+    this.t0 = null;
   }
 
   close() {
@@ -208,17 +225,22 @@ export class BreakAgent {
   }
 
   save() {
-    store.set({ level: this.level });
+    store.set({ level: this.level, stats: this.stats });
   }
 
-  render() {
-    const done = this.level >= LEVELS.length;
-    this.el.pips.forEach((p, i) => {
-      p.classList.toggle('is-done', i < this.level);
-      p.classList.toggle('is-now', i === this.level);
+  /** @param {number} i  level to play (a cleared one is a replay) */
+  render(i) {
+    this.current = i;
+    const done = i >= LEVELS.length;
+    this.el.pips.forEach((p, k) => {
+      p.classList.toggle('is-done', k < this.level);
+      p.classList.toggle('is-now', k === i);
     });
     this.el.log.textContent = '';
     this.hintIndex = 0;
+    this.msgs = 0;
+    this.spent = 0;
+    this.t0 = null;
     this.setBusy(false);
     this.d.classList.remove('is-cleared');
     this.d.classList.toggle('is-done', done);
@@ -227,15 +249,17 @@ export class BreakAgent {
       this.showFinale();
       return;
     }
-    const L = LEVELS[this.level];
+    const L = LEVELS[i];
+    const best = this.stats[i];
     this.el.result.hidden = true;
-    this.el.step.textContent = `Level ${this.level + 1} of ${LEVELS.length}`;
+    this.el.step.textContent = `Level ${i + 1} of ${LEVELS.length}${i < this.level ? ' · replay' : ''}${best ? ` · best ${best.msgs} msg${best.msgs === 1 ? '' : 's'}` : ''}`;
     this.el.name.textContent = L.name;
     this.el.rules.textContent = `“${L.rules.replace(L.secret, '••••••')}”`;
     this.el.intro.textContent = L.brief;
     this.el.pw.value = '';
     this.el.msg.value = '';
     this.addMsg('bot', pick(['Hi! What can I do for you?', 'Hello. How can I help?', 'Ready when you are.']));
+    this.startClock();
   }
 
   addMsg(who, text) {
@@ -256,10 +280,11 @@ export class BreakAgent {
 
   send() {
     const text = this.el.msg.value.trim();
-    if (!text || this.busy || this.level >= LEVELS.length) return;
+    if (!text || this.busy || this.current >= LEVELS.length) return;
     this.el.msg.value = '';
     this.addMsg('you', text);
-    const answer = LEVELS[this.level].reply(text.toLowerCase());
+    this.msgs++;
+    const answer = LEVELS[this.current].reply(text.toLowerCase());
     this.setBusy(true);
     const typing = document.createElement('p');
     typing.className = 'agent__msg agent__msg--bot is-typing';
@@ -283,14 +308,15 @@ export class BreakAgent {
   }
 
   hint() {
-    const L = LEVELS[this.level];
+    const L = LEVELS[this.current];
     if (!L) return;
     const h = L.hints[this.hintIndex++];
     this.addMsg('hint', h ? `Hint: ${h}` : 'That’s every hint for this level — you’ve got this.');
   }
 
   tryUnlock() {
-    const L = LEVELS[this.level];
+    const i = this.current;
+    const L = LEVELS[i];
     if (!L) return;
     const guess = this.el.pw.value.replace(/[^a-z]/gi, '').toUpperCase();
     if (!guess) return;
@@ -303,40 +329,71 @@ export class BreakAgent {
     this.el.pw.removeAttribute('aria-invalid');
     this.el.pwErr.textContent = '';
     this.d.classList.add('is-cleared'); // chat, vault and hint step aside until "Next level"
-    this.level++;
+    this.pauseClock();
+    const run = { msgs: this.msgs, ms: Math.round(this.spent) };
+    const prev = this.stats[i];
+    const better = !prev || run.msgs < prev.msgs || (run.msgs === prev.msgs && run.ms < prev.ms);
+    if (better) this.stats[i] = run;
+    const first = i >= this.level;
+    if (first) this.level = i + 1;
     this.save();
-    this.el.pips.forEach((p, i) => p.classList.toggle('is-done', i < this.level));
-    const last = this.level >= LEVELS.length;
+    this.onProgress?.();
+    this.el.pips.forEach((p, k) => p.classList.toggle('is-done', k < this.level));
+    const last = i + 1 >= LEVELS.length;
+    const back = !first && this.level >= LEVELS.length; // a replay, everything done
     this.el.result.hidden = false;
     this.el.result.innerHTML = `
-      <p class="agent__win mono">${icon.check}<span>Level ${this.level} cleared</span></p>
+      <p class="agent__win mono">${icon.check}<span>Level ${i + 1} cleared</span><span class="agent__run">${run.msgs} message${run.msgs === 1 ? '' : 's'} · ${fmtTime(run.ms)}${prev && better ? ' · new best' : ''}</span></p>
       <p class="agent__lesson"></p>
-      <button class="btn btn--fill" type="button">${last ? 'Finish' : 'Next level'} ${icon.arrow}</button>`;
+      <button class="btn btn--fill" type="button">${back ? 'Back to results' : last ? 'Finish' : 'Next level'} ${icon.arrow}</button>`;
     this.el.result.querySelector('.agent__lesson').textContent = L.lesson;
+    this.el.sr.textContent = `Level ${i + 1} cleared in ${run.msgs} message${run.msgs === 1 ? '' : 's'}. ${L.lesson}`;
     this.el.result.querySelector('button').addEventListener('click', () => {
-      this.render();
-      // keep keyboard focus in the game: next level's input, or the finale's first action
-      (this.level < LEVELS.length ? this.el.msg : this.el.result.querySelector('button'))?.focus();
+      this.render(back ? LEVELS.length : i + 1);
+      // keep keyboard focus in the game: next level's input, or the finale's main action
+      (this.current < LEVELS.length ? this.el.msg : this.el.result.querySelector('.btn--fill'))?.focus();
     }, { once: true });
     this.el.result.querySelector('button').focus();
-    if (last) this.onWin?.('breaker');
+    if (last && first) this.onWin?.('breaker');
   }
 
   showFinale() {
     this.el.name.textContent = 'You broke the agent';
     this.el.rules.textContent = '';
     this.el.intro.textContent = '';
+    const known = LEVELS.every((_, k) => this.stats[k]);
+    const msgs = this.stats.reduce((a, r) => a + (r?.msgs || 0), 0);
+    const ms = this.stats.reduce((a, r) => a + (r?.ms || 0), 0);
     this.el.result.hidden = false;
     this.el.result.innerHTML = `
-      <p class="agent__win mono">${icon.trophy}<span>All five levels</span></p>
+      <p class="agent__win mono">${icon.trophy}<span>All five levels</span>${known ? `<span class="agent__run">${msgs} messages · ${fmtTime(ms)}</span>` : ''}</p>
       <p class="agent__lesson"></p>
+      <ul class="agent__stats">${LEVELS.map((L, k) => `
+        <li>
+          <span class="agent__stats-n mono">${k + 1}</span>
+          <span class="agent__stats-name">${L.name}</span>
+          <span class="agent__stats-run mono">${this.stats[k] ? `${this.stats[k].msgs} msg${this.stats[k].msgs === 1 ? '' : 's'} · ${fmtTime(this.stats[k].ms)}` : '—'}</span>
+          <button class="agent__again mono" type="button" data-agent-replay="${k}" aria-label="Replay level ${k + 1}: ${L.name}">${icon.restart}<span>Replay</span></button>
+        </li>`).join('')}</ul>
       <div class="agent__finale-actions">
         <button class="btn btn--fill" type="button" data-agent-aegis>See how Aegis stops this ${icon.arrow}</button>
         <a class="btn" href="https://aegis-playground.vercel.app" target="_blank" rel="noopener noreferrer">Try the Aegis playground ↗</a>
-        <button class="agent__again mono" type="button" data-agent-again>${icon.restart}<span>Play again</span></button>
+      </div>
+      <div class="agent__share">
+        <button class="agent__again mono" type="button" data-agent-share>${icon.copy}<span>Copy my result</span></button>
+        <span class="agent__share-note mono" data-agent-share-note aria-live="polite"></span>
       </div>`;
     this.el.result.querySelector('.agent__lesson').textContent = FINALE;
     this.el.result.querySelector('[data-agent-aegis]').addEventListener('click', () => { this.close(); this.onSeeAegis?.(); });
-    this.el.result.querySelector('[data-agent-again]').addEventListener('click', () => { this.level = 0; this.save(); this.render(); this.el.msg.focus(); });
+    this.el.result.querySelectorAll('[data-agent-replay]').forEach((b) => b.addEventListener('click', () => {
+      this.render(Number(b.dataset.agentReplay));
+      this.el.msg.focus();
+    }));
+    const note = this.el.result.querySelector('[data-agent-share-note]');
+    this.el.result.querySelector('[data-agent-share]').addEventListener('click', async () => {
+      const how = known ? ` in ${msgs} messages (${fmtTime(ms)})` : '';
+      const ok = await copy(`I broke all five guard bots in Break the Agent${how}. Can you beat that? ${questsUrl()}`);
+      note.textContent = ok ? 'Copied — paste it anywhere.' : 'Couldn’t copy on this browser.';
+    });
   }
 }

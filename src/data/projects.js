@@ -14,6 +14,8 @@
 //   kind     filter buckets for the Work section: "ai" | "web" | "3d"
 //   metrics  before → after strip: [{ label, before, after }]
 //   links.extra  more links beside Live / GitHub: [{ label, url }]
+//   game     a side quest built from this project: { id, label }
+//            → "Play: <label> ▸" in the row's links
 // =====================================================================
 export const projects = [
   {
@@ -63,6 +65,7 @@ export const projects = [
       live: "https://aegis-playground.vercel.app",
       github: "https://github.com/prince-rai88/aegis-mcp"
     },
+    game: { id: "least", label: "Least Privilege" },
     image: "/assets/projects/aegis.jpg"
   },
   {
@@ -83,6 +86,7 @@ export const projects = [
       live: "https://domain-indol-nine.vercel.app",
       github: "https://github.com/shreyascode11/Domain"
     },
+    game: { id: "bridge", label: "Bridge for Pip" },
     image: "/assets/projects/domain.jpg"
   },
   {

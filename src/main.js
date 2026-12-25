@@ -156,13 +156,15 @@ const slugOf = (p) =>
 const KIND_LABELS = { ai: 'AI', web: 'Web', '3d': '3D' };
 
 // ---------------------------------------------------------------------
-// Games: achievements + Break the Agent. Both load on demand; unlocks
-// that happen before the hub arrives are queued.
+// Games: achievements, the side quests and three games (Break the Agent,
+// Least Privilege, Bridge for Pip). All load on demand; unlocks that
+// happen before the hub arrives are queued.
 // ---------------------------------------------------------------------
+const BADGE_TOTAL = 12; // keep in step with BADGES in games/hub.js
 const achQueue = [];
 let gamesHub = null;
 let gamesLoading = null;
-let agentGame = null;
+const games = {};
 const achieve = (id) => (gamesHub ? gamesHub.unlock(id) : achQueue.push(id));
 let gamesCtx = {}; // filled in boot(): goTo, smoothScroll
 function loadGames() {
@@ -171,7 +173,7 @@ function loadGames() {
       queue: achQueue.splice(0),
       toast,
       pipSay: (kind) => pipSay(kind),
-      openAgent: () => openAgent(),
+      openGame: (id) => openGame(id),
       onOpen: lockPage,
       onClose: unlockPage
     });
@@ -191,17 +193,34 @@ function unlockPage() {
   document.documentElement.classList.remove('modal-open');
   gamesCtx.smoothScroll?.start();
 }
-function openAgent() {
-  import('./games/break-agent.js').then(({ BreakAgent }) => {
-    agentGame ??= new BreakAgent({
-      reducedMotion,
+const seeProject = (slug) => () => revealProject(document.getElementById(`project-${slug}`), gamesCtx.goTo);
+const GAMES = {
+  agent: () => import('./games/break-agent.js').then(({ BreakAgent }) => new BreakAgent({
+    reducedMotion, onWin: () => achieve('breaker'), onSeeAegis: seeProject('aegis')
+  })),
+  least: () => import('./games/least.js').then(({ LeastPrivilege }) => new LeastPrivilege({
+    onWin: () => achieve('least'), onSeeAegis: seeProject('aegis')
+  })),
+  bridge: () => import('./games/bridge.js').then(({ PipBridge }) => new PipBridge({
+    reducedMotion, onWin: () => achieve('bridge'), onSeeDomain: seeProject('domain')
+  }))
+};
+/** Open one of the games by id ('agent' | 'least' | 'bridge'). */
+function openGame(id) {
+  if (!GAMES[id]) return;
+  games[id] ??= GAMES[id]().then((g) => {
+    Object.assign(g, {
       onOpen: lockPage,
       onClose: unlockPage,
-      onWin: () => achieve('breaker'),
-      onSeeAegis: () => revealProject(document.getElementById('project-aegis'), gamesCtx.goTo)
+      onProgress: () => gamesHub?.refreshQuests()
     });
-    agentGame.open();
-  }).catch((err) => console.error('Game failed to load:', err));
+    return g;
+  });
+  games[id].then((g) => g.open()).catch((err) => {
+    delete games[id];
+    console.error('Game failed to load:', err);
+    toast('That game didn’t load — check your connection and try again.');
+  });
 }
 
 /** Trophy counter in the nav — created at boot (behind the intro) from
@@ -212,9 +231,9 @@ function mountTrophy() {
   let n = 0;
   try { n = JSON.parse(localStorage.getItem('achievements') || '[]').length; } catch { /* private mode */ }
   actions.insertAdjacentHTML('afterbegin',
-    `<button class="nav__cmd nav__trophy mono" type="button" data-ach-open aria-haspopup="dialog" aria-label="Achievements: ${n} of 10 found">` +
+    `<button class="nav__cmd nav__trophy mono" type="button" data-ach-open aria-haspopup="dialog" aria-label="Achievements: ${n} of ${BADGE_TOTAL} found">` +
     '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>' +
-    `<span data-ach-count>${n}/10</span></button>`);
+    `<span data-ach-count>${n}/${BADGE_TOTAL}</span></button>`);
   actions.querySelector('[data-ach-open]').addEventListener('click', () => loadGames().then((h) => h.openPanel()));
 }
 
@@ -252,7 +271,8 @@ function renderProjects() {
         p.links.live && ext(p.links.live, 'Live'),
         p.links.github && ext(p.links.github, 'GitHub'),
         ...(p.links.extra ?? []).map((l) => ext(l.url, l.label)),
-        `<button class="mono project__share" type="button" data-share aria-label="Copy link to ${p.name}">Copy link #</button>`
+        `<button class="mono project__share" type="button" data-share aria-label="Copy link to ${p.name}">Copy link #</button>`,
+        p.game && `<button class="mono project__share project__play" type="button" data-game="${p.game.id}">Play: ${p.game.label} ▸</button>`
       ]
         .filter(Boolean)
         .join('');
@@ -318,6 +338,9 @@ function renderProjects() {
   list.addEventListener('click', (e) => {
     const toggle = e.target.closest('.project__more-toggle');
     if (toggle) setProjectOpen(toggle.closest('.project'));
+
+    const game = e.target.closest('[data-game]');
+    if (game) openGame(game.dataset.game);
 
     const share = e.target.closest('[data-share]');
     if (share) {
@@ -648,8 +671,20 @@ function buildCommands({ goTo, theme, smoothScroll, companion }) {
       run: () => companion.current?.toggle()
     },
     {
-      group: 'Play', label: 'Break the agent', hint: 'game', keywords: ['game', 'puzzle', 'prompt injection', 'hack', 'ctf', 'play'],
-      run: () => openAgent()
+      group: 'Play', label: 'Break the Agent', hint: 'game', keywords: ['game', 'puzzle', 'prompt injection', 'hack', 'ctf', 'play', 'password'],
+      run: () => openGame('agent')
+    },
+    {
+      group: 'Play', label: 'Least Privilege', hint: 'game', keywords: ['game', 'puzzle', 'permissions', 'security', 'aegis', 'scopes', 'play'],
+      run: () => openGame('least')
+    },
+    {
+      group: 'Play', label: 'Bridge for Pip', hint: 'game', keywords: ['game', 'puzzle', 'css', 'domain', 'flexbox', 'pip', 'play'],
+      run: () => openGame('bridge')
+    },
+    {
+      group: 'Play', label: 'Side quests', hint: 'all games', keywords: ['games', 'arcade', 'play', 'quests'],
+      run: () => loadGames().then((h) => h.quests && gamesCtx.goTo?.(h.quests))
     },
     {
       group: 'Play', label: 'Achievements', hint: 'trophies', keywords: ['trophy', 'badges', 'progress', 'game'],
@@ -1256,6 +1291,8 @@ async function boot() {
   // happened under the preloader, so glide there now and open it
   const deepLink = location.hash.startsWith('#project-') && document.getElementById(location.hash.slice(1));
   if (deepLink) revealProject(deepLink, goTo);
+  // Shared game results link to #quests, which the games hub builds
+  if (location.hash === '#quests') loadGames().then((h) => h.quests && goTo(h.quests)).catch(() => {});
 }
 
 // ---------------------------------------------------------------------
@@ -1454,6 +1491,11 @@ async function setupCompanion() {
   document.querySelector('[data-orbit-stage]')?.addEventListener('pointerdown', () => {
     if (spun++ % 3 === 0) setTimeout(() => pip.react(pick(reactions.orbit)), 700);
   });
+  // The side quests are built by the games hub, which may arrive after Pip
+  const questSpot = (el) => el && pip.watchSpots([{ el, text: 'Psst — three little games down here. I’m the star of one.' }]);
+  const quests = document.getElementById('quests');
+  if (quests) questSpot(quests);
+  else window.addEventListener('quests:ready', (e) => questSpot(e.detail?.el), { once: true });
   return pip;
 }
 
