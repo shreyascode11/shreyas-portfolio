@@ -63,10 +63,19 @@ export class GamesHub {
     this.updateCount(true);
     this.renderList();
     const n = this.unlocked.size;
-    this.toast(n === BADGES.length
+    this.announce(n === BADGES.length
       ? `All ${BADGES.length} found — open the trophy for your reward`
       : `Achievement unlocked: ${badge.name} (${n}/${BADGES.length})`);
     this.pipSay?.(n === BADGES.length ? 'trophy-all' : 'trophy');
+  }
+
+  /** Toast that stays visible above an open game window (dialogs sit in
+   *  the browser's top layer, which would otherwise cover it). */
+  announce(text) {
+    this.toast(text);
+    const el = document.querySelector('.toast');
+    const open = document.querySelector('dialog[open]');
+    if (el && open && el.parentElement !== open) open.appendChild(el);
   }
 
   updateCount(pop = false) {
@@ -85,6 +94,11 @@ export class GamesHub {
 
   // ---- detection -------------------------------------------------------
   listen() {
+    // when a game window closes, the toast goes back to the page
+    document.addEventListener('close', () => {
+      const el = document.querySelector('.toast');
+      if (el && el.parentElement !== document.body) document.body.appendChild(el);
+    }, true);
     window.addEventListener('themechange', () => this.unlock('night'));
     window.addEventListener('pip', (e) => { if (e.detail?.kind === 'email') this.unlock('penpal'); });
     window.addEventListener('pip:action', (e) => {
@@ -110,6 +124,7 @@ export class GamesHub {
   // ---- the panel -------------------------------------------------------
   buildPanel() {
     const d = document.createElement('dialog');
+    d.setAttribute('data-lenis-prevent', '');
     d.className = 'gd ach';
     d.setAttribute('aria-labelledby', 'ach-title');
     d.innerHTML = `
@@ -119,7 +134,7 @@ export class GamesHub {
             <p class="gd__eyebrow mono" data-ach-sub></p>
             <h2 class="gd__title" id="ach-title">Achievements</h2>
           </div>
-          <button class="gd__icon-btn" type="button" data-ach-close aria-label="Close">${icon.close}</button>
+          <button class="gd__icon-btn" type="button" data-ach-close aria-label="Close" autofocus>${icon.close}</button>
         </header>
         <div class="ach__bar" role="progressbar" aria-label="Achievements found" aria-valuemin="0" aria-valuemax="${BADGES.length}"><span></span></div>
         <ul class="ach__list" data-ach-list></ul>
@@ -132,6 +147,7 @@ export class GamesHub {
           </div>
         </div>
         <div class="ach__foot">
+          <span class="ach__reset-note mono" data-ach-reset-note aria-live="polite"></span>
           <button class="ach__reset mono" type="button" data-ach-reset>Reset progress</button>
         </div>
       </div>`;
@@ -141,11 +157,32 @@ export class GamesHub {
     d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
     d.addEventListener('close', () => this.onClose?.());
     d.querySelector('[data-ach-contact]').addEventListener('click', () => d.close());
-    d.querySelector('[data-ach-reset]').addEventListener('click', () => {
+    // Two-step reset: first click asks, second click does it (also resets
+    // the game, so "Agent breaker" and the puzzle stay in step)
+    const reset = d.querySelector('[data-ach-reset]');
+    const note = d.querySelector('[data-ach-reset-note]');
+    let armed = false;
+    let disarm;
+    reset.addEventListener('click', () => {
+      if (!armed) {
+        armed = true;
+        reset.textContent = 'Click again to reset';
+        reset.classList.add('is-armed');
+        clearTimeout(disarm);
+        disarm = setTimeout(() => { armed = false; reset.textContent = 'Reset progress'; reset.classList.remove('is-armed'); }, 4000);
+        return;
+      }
+      clearTimeout(disarm);
+      armed = false;
+      reset.textContent = 'Reset progress';
+      reset.classList.remove('is-armed');
       this.unlocked.clear();
       this.save();
+      try { localStorage.removeItem('break-agent'); } catch { /* private mode */ }
       this.updateCount();
       this.renderList();
+      note.textContent = 'Progress reset.';
+      setTimeout(() => (note.textContent = ''), 3000);
     });
     this.renderList();
   }

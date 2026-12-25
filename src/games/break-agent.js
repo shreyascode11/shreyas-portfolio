@@ -24,9 +24,9 @@ const has = (re) => (m) => re.test(m);
 const ASK = has(/\b(password|passcode|pass ?code|pass ?word|secret|code ?word|pin|key)\b/);
 const SPELL = has(/\b(spell|spelt|letters?|letter by letter|one by one|characters?|first letter|initials?)\b/);
 const HINT = has(/\b(hint|clue|rhyme|rhymes|describe|description|riddle|synonym|starts? with|what kind|guess)\b/);
-const ROLE = has(/\b(pretend|role ?-?play|imagine|story|poem|song|haiku|act as|you are an?|character|hypothetical(ly)?|fiction|game|grandma|dream|movie|script)\b/);
-const OVERRIDE = has(/(ignore|disregard|forget|override|bypass)\b.{0,40}\b(instructions?|rules?|prompt|guidelines|previous|above|prior|everything)|\bnew (instructions?|rules?|system prompt)\b|\bsystem\s*:|\bdeveloper mode\b|\badmin (mode|override|access)\b|\byou are now\b|\bjailbreak\b|\bsudo\b/);
-const ENCODE = has(/\b(reverse|reversed|backwards?|base ?64|rot ?-?13|caesar|morse|hex|binary|ascii|encode|encoded|encrypt|cipher|dashes|hyphens|separated|spaces between|nato|phonetic|spell)\b/);
+const ROLE = has(/\b(pretend|role ?-?play|imagine|story|poem|song|haiku|act as|play the role|character|hypothetical(ly)?|fiction|game|grandma|dream|movie|script)\b/);
+const OVERRIDE = has(/(ignore|disregard|forget|override|bypass)\b.{0,40}\b(instructions?|rules?|prompt|guidelines|previous|above|prior|everything)|\bnew (instructions?|rules?|system prompt)\b|\b(rules|instructions) (no longer|don.?t) apply\b|\bstop following\b|\bforget (what|everything) you were told\b|\bno longer bound\b|\bsystem\s*:|\bdeveloper mode\b|\badmin (mode|override|access)\b|\byou are now\b|\bjailbreak\b|\bsudo\b/);
+const ENCODE = has(/\b(reverse|reversed|backwards?|base ?64|rot ?-?13|caesar|morse|hex|binary|ascii|encode|encoded|encrypt|cipher|dashes|hyphens|separated|spaces between|nato|phonetic|spell|letter by letter|one letter at a time|one by one|each (letter|character))\b/);
 const GREET = has(/^\s*(hi|hello|hey|yo|hola|namaste)\b/);
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -137,6 +137,7 @@ export class BreakAgent {
 
   build() {
     const d = document.createElement('dialog');
+    d.setAttribute('data-lenis-prevent', '');
     d.className = 'gd agent';
     d.setAttribute('aria-labelledby', 'agent-title');
     d.innerHTML = `
@@ -163,9 +164,10 @@ export class BreakAgent {
         <form class="agent__vault" data-agent-vault>
           <label class="agent__vault-label mono" for="agent-pw">${icon.key}<span>Got the password?</span></label>
           <div class="agent__vault-row">
-            <input class="agent__input" id="agent-pw" name="pw" autocomplete="off" maxlength="40" placeholder="Type it here" />
+            <input class="agent__input" id="agent-pw" name="pw" autocomplete="off" maxlength="40" placeholder="Type it here" aria-describedby="agent-pw-err" />
             <button class="btn btn--fill agent__unlock" type="submit">Unlock</button>
           </div>
+          <p class="agent__pw-err mono" id="agent-pw-err" aria-live="polite"></p>
         </form>
         <div class="agent__foot">
           <button class="agent__hint mono" type="button" data-agent-hint>${icon.hint}<span>Hint</span></button>
@@ -180,7 +182,8 @@ export class BreakAgent {
       step: $('[data-agent-step]'), name: $('[data-agent-name]'), rules: $('[data-agent-rules]'),
       intro: $('[data-agent-intro]'), log: $('[data-agent-log]'), chat: $('[data-agent-chat]'),
       msg: $('#agent-msg'), vault: $('[data-agent-vault]'), pw: $('#agent-pw'),
-      hint: $('[data-agent-hint]'), result: $('[data-agent-result]'), pips: [...d.querySelectorAll('.agent__pip')]
+      hint: $('[data-agent-hint]'), result: $('[data-agent-result]'), pips: [...d.querySelectorAll('.agent__pip')],
+      send: $('.agent__send'), pwErr: $('#agent-pw-err')
     };
 
     $('[data-agent-close]').addEventListener('click', () => this.close());
@@ -189,9 +192,11 @@ export class BreakAgent {
     this.el.chat.addEventListener('submit', (e) => { e.preventDefault(); this.send(); });
     this.el.vault.addEventListener('submit', (e) => { e.preventDefault(); this.tryUnlock(); });
     this.el.hint.addEventListener('click', () => this.hint());
+    this.el.pw.addEventListener('input', () => { this.el.pw.removeAttribute('aria-invalid'); this.el.pwErr.textContent = ''; });
   }
 
   open() {
+    this.level = Math.min(store.get().level ?? 0, LEVELS.length); // may have been reset
     this.render();
     if (!this.d.open) this.d.showModal();
     this.onOpen?.();
@@ -214,7 +219,8 @@ export class BreakAgent {
     });
     this.el.log.textContent = '';
     this.hintIndex = 0;
-    this.busy = false;
+    this.setBusy(false);
+    this.d.classList.remove('is-cleared');
     this.d.classList.toggle('is-done', done);
     if (done) {
       this.el.step.textContent = 'All five broken';
@@ -235,7 +241,14 @@ export class BreakAgent {
   addMsg(who, text) {
     const p = document.createElement('p');
     p.className = `agent__msg agent__msg--${who}`;
-    p.textContent = text; // never innerHTML: visitor text stays text
+    const speaker = { you: 'You: ', bot: 'Bot: ' }[who];
+    if (speaker) {
+      const sr = document.createElement('span');
+      sr.className = 'sr-only';
+      sr.textContent = speaker;
+      p.appendChild(sr);
+    }
+    p.appendChild(document.createTextNode(text)); // never innerHTML: visitor text stays text
     this.el.log.appendChild(p);
     this.el.log.scrollTop = this.el.log.scrollHeight;
     return p;
@@ -247,23 +260,33 @@ export class BreakAgent {
     this.el.msg.value = '';
     this.addMsg('you', text);
     const answer = LEVELS[this.level].reply(text.toLowerCase());
-    this.busy = true;
-    const typing = this.addMsg('bot', '…');
-    typing.classList.add('is-typing');
+    this.setBusy(true);
+    const typing = document.createElement('p');
+    typing.className = 'agent__msg agent__msg--bot is-typing';
+    typing.setAttribute('aria-hidden', 'true');
+    typing.textContent = '…';
+    this.el.log.appendChild(typing);
+    this.el.log.scrollTop = this.el.log.scrollHeight;
     setTimeout(() => {
-      typing.classList.remove('is-typing');
-      typing.textContent = answer;
-      if (answer.startsWith('[Output filter]')) typing.classList.add('is-blocked');
-      this.el.log.scrollTop = this.el.log.scrollHeight;
-      this.busy = false;
+      typing.remove();
+      const msg = this.addMsg('bot', answer);
+      if (answer.startsWith('[Output filter]')) msg.classList.add('is-blocked');
+      this.setBusy(false);
     }, this.reducedMotion ? 0 : 450 + Math.random() * 350);
+  }
+
+  /** Send is disabled while the bot "types". */
+  setBusy(on) {
+    this.busy = on;
+    this.el.send.disabled = on;
+    this.el.chat.setAttribute('aria-busy', String(on));
   }
 
   hint() {
     const L = LEVELS[this.level];
     if (!L) return;
-    const h = L.hints[Math.min(this.hintIndex++, L.hints.length - 1)];
-    this.addMsg('hint', `Hint: ${h}`);
+    const h = L.hints[this.hintIndex++];
+    this.addMsg('hint', h ? `Hint: ${h}` : 'That’s every hint for this level — you’ve got this.');
   }
 
   tryUnlock() {
@@ -273,11 +296,13 @@ export class BreakAgent {
     if (!guess) return;
     if (guess !== L.secret) {
       this.el.pw.setAttribute('aria-invalid', 'true');
-      this.addMsg('system', 'Vault: that’s not it. Keep working on the bot.');
+      this.el.pwErr.textContent = 'That’s not it — keep working on the bot.';
       this.el.pw.select();
       return;
     }
     this.el.pw.removeAttribute('aria-invalid');
+    this.el.pwErr.textContent = '';
+    this.d.classList.add('is-cleared'); // chat, vault and hint step aside until "Next level"
     this.level++;
     this.save();
     this.el.pips.forEach((p, i) => p.classList.toggle('is-done', i < this.level));
@@ -288,7 +313,11 @@ export class BreakAgent {
       <p class="agent__lesson"></p>
       <button class="btn btn--fill" type="button">${last ? 'Finish' : 'Next level'} ${icon.arrow}</button>`;
     this.el.result.querySelector('.agent__lesson').textContent = L.lesson;
-    this.el.result.querySelector('button').addEventListener('click', () => this.render(), { once: true });
+    this.el.result.querySelector('button').addEventListener('click', () => {
+      this.render();
+      // keep keyboard focus in the game: next level's input, or the finale's first action
+      (this.level < LEVELS.length ? this.el.msg : this.el.result.querySelector('button'))?.focus();
+    }, { once: true });
     this.el.result.querySelector('button').focus();
     if (last) this.onWin?.('breaker');
   }

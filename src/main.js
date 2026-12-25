@@ -172,19 +172,31 @@ function loadGames() {
       toast,
       pipSay: (kind) => pipSay(kind),
       openAgent: () => openAgent(),
-      onOpen: () => gamesCtx.smoothScroll?.stop(),
-      onClose: () => gamesCtx.smoothScroll?.start()
+      onOpen: lockPage,
+      onClose: unlockPage
     });
     return gamesHub;
   });
   return gamesLoading;
 }
+// While a game window is open the page behind stays put: smooth scroll
+// paused and native scroll locked, so the wheel / finger only ever moves
+// the window's own content
+function lockPage() {
+  gamesCtx.smoothScroll?.stop();
+  document.documentElement.classList.add('modal-open');
+}
+function unlockPage() {
+  if (document.querySelector('dialog.gd[open]')) return; // another one still open
+  document.documentElement.classList.remove('modal-open');
+  gamesCtx.smoothScroll?.start();
+}
 function openAgent() {
   import('./games/break-agent.js').then(({ BreakAgent }) => {
     agentGame ??= new BreakAgent({
       reducedMotion,
-      onOpen: () => gamesCtx.smoothScroll?.stop(),
-      onClose: () => gamesCtx.smoothScroll?.start(),
+      onOpen: lockPage,
+      onClose: unlockPage,
       onWin: () => achieve('breaker'),
       onSeeAegis: () => revealProject(document.getElementById('project-aegis'), gamesCtx.goTo)
     });
