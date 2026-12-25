@@ -157,7 +157,9 @@ export class Companion {
   }
 
   ground() {
-    return window.innerHeight - SIZE * 0.62;
+    // on phones, walk along the top of the bottom navigation pill
+    const dock = document.documentElement.classList.contains('dock-shown') ? 68 : 0;
+    return window.innerHeight - SIZE * 0.62 - dock;
   }
 
   // ------------------------------------------------------------------
@@ -355,7 +357,7 @@ export class Companion {
     if (this.still) this.vel.x = this.vel.y = 0;
     this.pos.x += this.vel.x;
     this.pos.y += this.vel.y;
-    if (this.isTouch || this.still) this.pos.y = this.target.y;
+    if (this.isTouch || this.still) this.pos.y += (this.target.y - this.pos.y) * 0.18;
     const moving = Math.hypot(this.vel.x, this.vel.y) > 0.35;
 
     // ---- scroll: a fast scroll gets a (rate-limited) hop -------------

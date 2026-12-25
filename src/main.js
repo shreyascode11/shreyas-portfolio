@@ -1050,6 +1050,19 @@ async function boot() {
   new Menu(smoothScroll);
   const goTo = (el) => el && nav.goTo(el);
 
+  // Phones: a bottom navigation pill, loaded only where it's used
+  const narrow = window.matchMedia('(max-width: 760px)');
+  let dockLoaded = false;
+  const loadDock = () => {
+    if (dockLoaded || !narrow.matches) return;
+    dockLoaded = true;
+    import('./modules/Dock.js')
+      .then(({ Dock }) => new Dock({ goTo, reducedMotion }))
+      .catch((err) => console.error('Dock failed:', err));
+  };
+  loadDock();
+  narrow.addEventListener?.('change', loadDock);
+
   // ⌘K palette — pauses page scroll while open
   new CommandPalette({
     commands: buildCommands({ goTo, theme, smoothScroll, companion }),
