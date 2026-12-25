@@ -966,6 +966,9 @@ async function boot() {
   renderStack();
   renderProfile();
   import('./modules/Now.js').then(({ renderNow }) => renderNow(document.querySelector('[data-now]'), now)).catch(() => {});
+  import('./modules/PingChip.js')
+    .then(({ mountPingChip }) => mountPingChip(document.querySelector('.contact__note'), CONTACT_EMAIL, (kind) => pipSay(kind)))
+    .catch(() => {});
   initContactForm();
   startLocalClock();
 
