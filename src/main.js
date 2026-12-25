@@ -982,10 +982,22 @@ async function boot() {
   renderProjects();
   renderStack();
   renderProfile();
-  import('./modules/Now.js').then(({ renderNow }) => renderNow(document.querySelector('[data-now]'), now)).catch(() => {});
-  import('./modules/PingChip.js')
-    .then(({ mountPingChip }) => mountPingChip(document.querySelector('.contact__note'), CONTACT_EMAIL, (kind) => pipSay(kind)))
-    .catch(() => {});
+  // Below-the-fold extras load as their sections approach (or when the
+  // browser is idle), keeping startup free of their work
+  const nowEl = document.querySelector('[data-now]');
+  if (nowEl) {
+    whenNear(nowEl, '150% 0px')
+      .then(() => import('./modules/Now.js'))
+      .then(({ renderNow }) => renderNow(nowEl, now))
+      .catch(() => {});
+  }
+  const note = document.querySelector('.contact__note');
+  if (note) {
+    whenNear(note, '150% 0px')
+      .then(() => import('./modules/PingChip.js'))
+      .then(({ mountPingChip }) => mountPingChip(note, CONTACT_EMAIL, (kind) => pipSay(kind)))
+      .catch(() => {});
+  }
   initContactForm();
   startLocalClock();
 
@@ -1077,7 +1089,10 @@ async function boot() {
   const loadDock = () => {
     if (dockLoaded || !narrow.matches) return;
     dockLoaded = true;
-    import('./modules/Dock.js')
+    // only needed once the visitor scrolls past the hero: wait for idle
+    afterFirstPaint()
+      .then(() => new Promise((r) => ('requestIdleCallback' in window ? requestIdleCallback(r, { timeout: 2500 }) : setTimeout(r, 1200))))
+      .then(() => import('./modules/Dock.js'))
       .then(({ Dock }) => new Dock({ goTo, reducedMotion }))
       .catch((err) => console.error('Dock failed:', err));
   };
