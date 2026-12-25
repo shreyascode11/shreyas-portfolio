@@ -14,6 +14,7 @@
   transform: translate(-50%, calc(100% + 2rem));
   transition: transform 0.28s var(--ease-out);
 }
+.dock:not(.is-shown) { visibility: hidden; transition: transform 0.28s var(--ease-out), visibility 0s 0.28s; }
 .dock.is-shown { transform: translate(-50%, 0); }
 .dock.is-still { transition: none; }
 
@@ -37,10 +38,16 @@
 .dock__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Out of the way of the full-screen menu */
-html.menu-open .dock { transform: translate(-50%, calc(100% + 2rem)); }
+html.menu-open .dock { transform: translate(-50%, calc(100% + 2rem)); visibility: hidden; }
 
 /* Phones only */
 @media (min-width: 761px) { .dock { display: none; } }
+
+/* Toasts: compact, and above the dock while it shows */
+@media (max-width: 760px) {
+  .toast { width: max-content; max-width: calc(100vw - 2rem); text-align: center; }
+  html.dock-shown .toast { bottom: calc(5.25rem + env(safe-area-inset-bottom)); }
+}
 
 /* Back-to-top sits above the dock while it's showing */
 @media (max-width: 760px) {

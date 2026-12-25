@@ -3,12 +3,11 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 1.25rem 1.5rem;
-  max-width: 40rem;
 }
 .now:empty { display: none; }
 .now__head {
   display: flex; align-items: center; gap: 0.6rem;
-  color: var(--accent);
+  color: var(--text); /* small text: the accent alone is < 4.5:1 in day view */
 }
 .now__when { color: var(--muted); }
 .now__dot {

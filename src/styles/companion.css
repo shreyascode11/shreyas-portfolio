@@ -25,6 +25,8 @@
   transition: opacity 0.3s var(--ease-out), visibility 0s 0.3s;
 }
 .pip-bed.is-on { opacity: 1; visibility: visible; transition: opacity 0.3s var(--ease-out); }
+.pip-bed.is-on.is-away, .pip.is-bed-away { opacity: 0; visibility: hidden; pointer-events: none; }
+@media (max-width: 600px) { .pip-bed { width: 76px; height: 38px; } }
 .pip-bed svg { width: 100%; height: 100%; overflow: visible; }
 .pip-bed__frame, .pip-bed__pillow, .pip-bed__blanket {
   stroke: var(--text); stroke-width: 2.4;
@@ -35,7 +37,7 @@
 .pip-bed__blanket { fill: color-mix(in srgb, var(--accent) 70%, var(--bg)); stroke: none; }
 .pip-bed:hover .pip-bed__blanket { fill: var(--accent); }
 .pip-bed:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
-html.menu-open .pip-bed { opacity: 0; pointer-events: none; }
+html.menu-open .pip-bed { opacity: 0; visibility: hidden; pointer-events: none; }
 
 /* Ink footprints, fading where Pip landed */
 .pip-print {
@@ -129,5 +131,8 @@ html.menu-open .pip { opacity: 0; }
   border-bottom: 1px dashed var(--line);
 }
 .pip__bubble.has-hide .pip__hide { display: block; }
+@media (hover: none), (pointer: coarse) {
+  .pip__bubble.has-hide .pip__hide { display: flex; align-items: center; min-height: 2.75rem; font-size: 0.75rem; }
+}
 .pip__hide:hover { color: var(--accent); }
 

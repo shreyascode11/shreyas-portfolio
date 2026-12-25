@@ -20,13 +20,13 @@ export function mountPingChip(after, email, onCopied) {
   chip.type = 'button';
   chip.className = 'ping';
   chip.dataset.reveal = '';
-  chip.setAttribute('aria-label', `Copy email address: ${email}`);
+  chip.setAttribute('aria-label', `ping shreyas: copy email address (${email})`);
   const idle = `<span class="ping__prompt" aria-hidden="true">$</span><span class="ping__cmd">ping shreyas</span><span class="ping__icon">${COPY_ICON}</span>`;
   chip.innerHTML = idle;
   let timer;
   chip.addEventListener('click', async () => {
     const ok = await copyText(email);
-    if (!ok) { toast(email); return; }
+    if (!ok) { toast(`Couldn’t copy — ${email}`); return; }
     chip.classList.add('is-copied');
     chip.innerHTML = `<span class="ping__prompt" aria-hidden="true">$</span><span class="ping__cmd">email copied</span><span class="ping__icon">${CHECK_ICON}</span>`;
     toast('Email copied — say hi!');

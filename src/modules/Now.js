@@ -4,7 +4,6 @@
 // first-load HTML doesn't grow.
 // =====================================================================
 import '../styles/now.css';
-import '../styles/journey.css'; // Journey badges ride along (also below the fold)
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 

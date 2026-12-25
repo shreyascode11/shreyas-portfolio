@@ -991,6 +991,10 @@ async function boot() {
       .then(({ renderNow }) => renderNow(nowEl, now))
       .catch(() => {});
   }
+  const journey = document.querySelector('#journey');
+  if (journey) {
+    whenNear(journey, '200% 0px').then(() => import('./styles/journey.css')).catch(() => {});
+  }
   const note = document.querySelector('.contact__note');
   if (note) {
     whenNear(note, '150% 0px')
@@ -1325,7 +1329,7 @@ async function setupCompanion() {
     spots,
     onToggle: (on) => {
       syncMenu(on);
-      toast(on ? 'Pip is up' : 'Pip’s asleep in the corner — tap the bed to wake Pip');
+      toast(on ? 'Pip is up' : `Pip’s asleep. ${isTouch ? 'Tap' : 'Click'} the bed to wake.`);
     },
     greeting: 'Hi! I’m Pip. I’ll tag along.',
     welcomeBack: 'Welcome back! I kept your spot warm.',

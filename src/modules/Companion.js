@@ -116,7 +116,12 @@ export class Companion {
     this.bed.className = 'pip-bed';
     this.bed.setAttribute('aria-label', 'Wake Pip up');
     this.bed.innerHTML = BED_SVG;
-    this.bed.addEventListener('click', () => this.setEnabled(true));
+    this.bed.addEventListener('click', () => {
+      const hadFocus = document.activeElement === this.bed;
+      this.setEnabled(true);
+      // the bed disappears; don't drop keyboard focus to <body>
+      if (hadFocus) document.querySelector('.nav__logo')?.focus({ preventScroll: true });
+    });
     document.body.appendChild(this.bed);
 
     // Ink footprints: a small pool of dots, reused
@@ -404,6 +409,12 @@ export class Companion {
         this.bed.classList.add('is-on');
       }
       this.bed.style.transform = `translate3d(${(spot.x - 46).toFixed(1)}px, ${(spot.y - 6).toFixed(1)}px, 0)`;
+      // The bed lives bottom-left: step aside when the footer is there,
+      // so it never covers the copyright line or "Back to top"
+      const footer = this.footer ??= document.querySelector('.footer');
+      const overFooter = !!footer && footer.getBoundingClientRect().top < window.innerHeight - 8;
+      this.bed.classList.toggle('is-away', overFooter);
+      this.el.classList.toggle('is-bed-away', overFooter && this.tuckedIn);
     }
 
     // Idle thoughts while the visitor reads (desktop: pointer resting;

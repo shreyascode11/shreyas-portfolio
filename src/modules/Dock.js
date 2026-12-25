@@ -53,7 +53,8 @@ export class Dock {
 
   /** Highlight the section in the middle of the screen. */
   watchSections() {
-    const sections = ITEMS.map((i) => document.querySelector(i.href)).filter(Boolean);
+    // every section, so About / Freelance / Awards clear the highlight
+    const sections = [...document.querySelectorAll('main > section[id]')];
     const io = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
@@ -78,7 +79,7 @@ export class Dock {
       const dy = y - lastY;
       if (!pastHero) this.setShown(false);
       else if (dy < -4) this.setShown(true);
-      else if (dy > 6) this.setShown(false);
+      else if (dy > 6 && !this.el.contains(document.activeElement)) this.setShown(false);
       lastY = y;
     };
     window.addEventListener('scroll', () => {
