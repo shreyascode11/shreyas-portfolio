@@ -92,3 +92,16 @@ export const languages = [
   { name: "English", level: "Professional working proficiency" },
   { name: "Japanese", level: "Elementary proficiency" }
 ];
+
+// =====================================================================
+// NOW — the "currently" card in About. Edit freely; empty or missing
+// rows are simply not shown. Keep `updated` honest.
+// =====================================================================
+export const now = {
+  updated: 'Dec 2026',
+  rows: [
+    { label: 'building', text: 'Moldea — software that builds itself around the task' },
+    { label: 'learning', text: 'DSA in C++, and the maths under machine learning' },
+    { label: 'listening', text: '' } // e.g. 'Blinding Lights — The Weeknd'
+  ]
+};

@@ -1,0 +1,33 @@
+/* Loaded with Now.js — the "currently" card. Site tokens only. */
+.now {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.5rem;
+  max-width: 40rem;
+}
+.now:empty { display: none; }
+.now__head {
+  display: flex; align-items: center; gap: 0.6rem;
+  color: var(--accent);
+}
+.now__when { color: var(--muted); }
+.now__dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent);
+  animation: pulse 2.4s var(--ease-out) infinite;
+}
+.now__rows { margin-top: 0.75rem; }
+.now__row {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 1rem;
+  padding-block: 0.6rem;
+  border-top: 1px solid var(--line);
+}
+.now__label { color: var(--muted); padding-top: 0.15rem; }
+.now__text { color: var(--text); }
+@media (max-width: 420px) {
+  .now { padding: 1rem 1.1rem; }
+  .now__row { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
+}
+@media (prefers-reduced-motion: reduce) { .now__dot { animation: none; } }

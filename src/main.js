@@ -14,7 +14,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 import { projects } from './data/projects.js';
-import { experience, education, certifications, languages } from './data/profile.js';
+import { experience, education, certifications, languages, now } from './data/profile.js';
 import { stack } from './data/stack.js';
 import { Preloader } from './modules/Preloader.js';
 import { Theme } from './modules/Theme.js';
@@ -965,6 +965,7 @@ async function boot() {
   renderProjects();
   renderStack();
   renderProfile();
+  import('./modules/Now.js').then(({ renderNow }) => renderNow(document.querySelector('[data-now]'), now)).catch(() => {});
   initContactForm();
   startLocalClock();
 
