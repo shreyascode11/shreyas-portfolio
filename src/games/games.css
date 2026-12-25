@@ -36,6 +36,14 @@
 }
 .gd::backdrop { background: color-mix(in srgb, #000 55%, transparent); }
 html.modal-open { overflow: hidden; } /* the page behind stays put */
+/* The site hides the system pointer and draws its own cursor dot, but a
+   modal <dialog> sits in the browser's top layer — above that dot. So
+   inside game windows use the normal pointer, and hide the dot + trail. */
+html.has-cursor .gd, html.has-cursor .gd * { cursor: auto; }
+html.has-cursor .gd button, html.has-cursor .gd a { cursor: pointer; }
+html.has-cursor .gd input { cursor: text; }
+html.has-cursor .gd .agent__send:disabled { cursor: progress; }
+html.modal-open .cursor, html.modal-open .cursor-smoke { opacity: 0 !important; visibility: hidden; }
 .gd[open] { animation: gd-in 0.22s var(--ease-out); }
 @keyframes gd-in { from { opacity: 0; transform: translateY(12px); } }
 .gd__panel:focus { outline: none; }
