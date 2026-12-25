@@ -155,6 +155,57 @@ const slugOf = (p) =>
 
 const KIND_LABELS = { ai: 'AI', web: 'Web', '3d': '3D' };
 
+// ---------------------------------------------------------------------
+// Games: achievements + Break the Agent. Both load on demand; unlocks
+// that happen before the hub arrives are queued.
+// ---------------------------------------------------------------------
+const achQueue = [];
+let gamesHub = null;
+let gamesLoading = null;
+let agentGame = null;
+const achieve = (id) => (gamesHub ? gamesHub.unlock(id) : achQueue.push(id));
+let gamesCtx = {}; // filled in boot(): goTo, smoothScroll
+function loadGames() {
+  gamesLoading ??= import('./games/hub.js').then(({ GamesHub }) => {
+    gamesHub = new GamesHub({
+      queue: achQueue.splice(0),
+      toast,
+      pipSay: (kind) => pipSay(kind),
+      openAgent: () => openAgent(),
+      onOpen: () => gamesCtx.smoothScroll?.stop(),
+      onClose: () => gamesCtx.smoothScroll?.start()
+    });
+    return gamesHub;
+  });
+  return gamesLoading;
+}
+function openAgent() {
+  import('./games/break-agent.js').then(({ BreakAgent }) => {
+    agentGame ??= new BreakAgent({
+      reducedMotion,
+      onOpen: () => gamesCtx.smoothScroll?.stop(),
+      onClose: () => gamesCtx.smoothScroll?.start(),
+      onWin: () => achieve('breaker'),
+      onSeeAegis: () => revealProject(document.getElementById('project-aegis'), gamesCtx.goTo)
+    });
+    agentGame.open();
+  }).catch((err) => console.error('Game failed to load:', err));
+}
+
+/** Trophy counter in the nav — created at boot (behind the intro) from
+ *  saved progress, so the header never shifts when the games load. */
+function mountTrophy() {
+  const actions = document.querySelector('.nav__actions');
+  if (!actions) return;
+  let n = 0;
+  try { n = JSON.parse(localStorage.getItem('achievements') || '[]').length; } catch { /* private mode */ }
+  actions.insertAdjacentHTML('afterbegin',
+    `<button class="nav__cmd nav__trophy mono" type="button" data-ach-open aria-haspopup="dialog" aria-label="Achievements: ${n} of 10 found">` +
+    '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>' +
+    `<span data-ach-count>${n}/10</span></button>`);
+  actions.querySelector('[data-ach-open]').addEventListener('click', () => loadGames().then((h) => h.openPanel()));
+}
+
 /** Tell Pip something happened (no-op until Pip has loaded). */
 const pipSay = (kind, detail) => window.dispatchEvent(new CustomEvent('pip', { detail: { kind, detail } }));
 
@@ -585,6 +636,14 @@ function buildCommands({ goTo, theme, smoothScroll, companion }) {
       run: () => companion.current?.toggle()
     },
     {
+      group: 'Play', label: 'Break the agent', hint: 'game', keywords: ['game', 'puzzle', 'prompt injection', 'hack', 'ctf', 'play'],
+      run: () => openAgent()
+    },
+    {
+      group: 'Play', label: 'Achievements', hint: 'trophies', keywords: ['trophy', 'badges', 'progress', 'game'],
+      run: () => loadGames().then((h) => h.openPanel())
+    },
+    {
       group: 'Actions', label: 'Copy link to this page', hint: 'share', keywords: ['url', 'share', 'link'],
       run: async () => {
         const ok = await copyText(location.href);
@@ -979,6 +1038,7 @@ function startLocalClock() {
 }
 
 async function boot() {
+  mountTrophy();
   renderProjects();
   renderStack();
   renderProfile();
@@ -1059,6 +1119,7 @@ async function boot() {
       hero?.intro();
       // Pip arrives once the reveal has settled and the browser is idle
       const whenIdle = (cb) => ('requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 3000 }) : setTimeout(cb, 1500));
+      setTimeout(() => whenIdle(() => loadGames().catch(() => {})), 600);
       setTimeout(() => whenIdle(() => setupCompanion()
         .then((c) => (companion.current = c))
         .catch((err) => console.error('Companion failed:', err))), 1200);
@@ -1086,6 +1147,7 @@ async function boot() {
   const nav = new Nav(transition, smoothScroll, reducedMotion);
   new Menu(smoothScroll);
   const goTo = (el) => el && nav.goTo(el);
+  gamesCtx = { goTo, smoothScroll };
 
   // Phones: a bottom navigation pill, loaded only where it's used
   const narrow = window.matchMedia('(max-width: 760px)');
@@ -1106,7 +1168,7 @@ async function boot() {
   // ⌘K palette — pauses page scroll while open
   new CommandPalette({
     commands: buildCommands({ goTo, theme, smoothScroll, companion }),
-    onOpen: () => smoothScroll?.stop(),
+    onOpen: () => { smoothScroll?.stop(); achieve('shortcut'); },
     onClose: () => smoothScroll?.start()
   });
   initPrefillCTAs(goTo);
@@ -1225,8 +1287,9 @@ function setupOrbit(goTo, onReady) {
     e.preventDefault();
     openProject(current);
   });
-  $('[data-orbit-prev]').addEventListener('click', () => orbit?.next(-1));
-  $('[data-orbit-next]').addEventListener('click', () => orbit?.next(1));
+  $('[data-orbit-prev]').addEventListener('click', () => { orbit?.next(-1); achieve('spin'); });
+  $('[data-orbit-next]').addEventListener('click', () => { orbit?.next(1); achieve('spin'); });
+  $('[data-orbit-stage]').addEventListener('pointerdown', () => achieve('spin'));
   root.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') orbit?.next(-1);
     if (e.key === 'ArrowRight') orbit?.next(1);
@@ -1364,7 +1427,9 @@ async function setupCompanion() {
     sent: ['Sent! He’ll get back to you soon.', 'Message delivered ✉'],
     failed: ['Hmm, that didn’t go through. The Gmail button always works!'],
     filter: { all: 'Everything, all at once.', ai: 'AI only? Good taste.', web: 'The web stuff. Classic.', '3d': '3D! My kind of thing.' },
-    orbit: ['Wheee! Spin it again.', 'Round and round it goes.']
+    orbit: ['Wheee! Spin it again.', 'Round and round it goes.'],
+    trophy: ['Ooh, shiny! Another trophy.', 'Achievement unlocked! I’m keeping count.', 'Look at you, collecting things.'],
+    'trophy-all': ['ALL of them?! You found everything. I’m impressed.']
   };
   window.addEventListener('pip', (e) => {
     const line = reactions[e.detail.kind];

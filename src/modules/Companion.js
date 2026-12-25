@@ -232,6 +232,7 @@ export class Companion {
     this.svg.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       if (!this.enabled) { this.setEnabled(true); return; } // poking a sleeping Pip wakes it
+      window.dispatchEvent(new CustomEvent('pip:action', { detail: { kind: 'poke' } }));
       this.hopV = 5;
       this.waveUntil = performance.now() + 1400;
       const line = this.pokeLines[Math.floor(Math.random() * this.pokeLines.length)] ?? 'Hi!';
@@ -309,6 +310,7 @@ export class Companion {
     } else {
       this.mode = 'bedtime';
       this.tuckedIn = false;
+      window.dispatchEvent(new CustomEvent('pip:action', { detail: { kind: 'bed' } }));
     }
   }
 
