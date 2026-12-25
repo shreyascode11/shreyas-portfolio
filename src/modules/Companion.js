@@ -11,7 +11,10 @@
 //            as it travels, looks where you look; wanders off to explore
 //            when you stop, and dozes after a while
 //   touch    patrols the bottom edge, hops when you scroll fast
-//   both     click / tap it for a line (and a "hide me" option)
+//   both     click / tap it for a line (and "put me to bed")
+//   bed      put to bed, Pip walks to a doodle bed in the corner and
+//            sleeps there; tap the bed (or Pip) to wake it
+//   prints   tiny ink footprints where it lands, fading as it goes
 //
 // Manners — company, not a nuisance:
 //   • chatty but never over itself: remarks on sections, projects and
@@ -69,6 +72,13 @@ const SVG = `
   </g>
 </svg>`;
 
+const BED_SVG = `
+<svg viewBox="0 0 110 54" aria-hidden="true" focusable="false">
+  <path class="pip-bed__frame" d="M6 10 q-2 18 0 40 M6 34 h98 q2 8 0 16 M104 30 v20" />
+  <path class="pip-bed__blanket" d="M28 34 q4 -16 30 -16 q36 -2 46 14 l0 2 z" />
+  <path class="pip-bed__frame" d="M28 34 q4 -16 30 -16 q36 -2 46 14 M44 26 q10 3 20 0 M70 24 q8 4 18 1" />
+  <path class="pip-bed__pillow" d="M10 30 q-1 -10 9 -10 q9 0 9 10 z" />
+</svg>`;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const CLICKABLE = 'a, button, input, textarea, select, label, [data-hover], [data-orbit-stage]';
@@ -97,8 +107,28 @@ export class Companion {
     this.el = document.createElement('div');
     this.el.className = 'pip';
     this.el.setAttribute('aria-hidden', 'true');
-    this.el.innerHTML = `${SVG}<div class="pip__bubble"><span class="pip__text"></span><button class="pip__hide mono" type="button" tabindex="-1">hide me</button></div>`;
+    this.el.innerHTML = `${SVG}<div class="pip__bubble"><span class="pip__text"></span><button class="pip__hide mono" type="button" tabindex="-1">put me to bed</button></div>`;
     document.body.appendChild(this.el);
+
+    // The bed: a real button (Pip itself is decorative), shown while Pip sleeps
+    this.bed = document.createElement('button');
+    this.bed.type = 'button';
+    this.bed.className = 'pip-bed';
+    this.bed.setAttribute('aria-label', 'Wake Pip up');
+    this.bed.innerHTML = BED_SVG;
+    this.bed.addEventListener('click', () => this.setEnabled(true));
+    document.body.appendChild(this.bed);
+
+    // Ink footprints: a small pool of dots, reused
+    this.prints = Array.from({ length: 16 }, () => {
+      const d = document.createElement('span');
+      d.className = 'pip-print';
+      d.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(d);
+      return d;
+    });
+    this.printIndex = 0;
+    this.stepSide = 1;
 
     const $ = (s) => this.el.querySelector(s);
     this.svg = $('.pip__svg');
@@ -147,6 +177,14 @@ export class Companion {
     this.bindEvents();
     this.watchSpots(spots);
     this.applyEnabled({ silent: true });
+    if (!this.enabled) {
+      // left in bed last visit: already tucked in
+      const spot = this.bedSpot();
+      this.pos = { x: spot.x, y: spot.y };
+      this.tuckedIn = true;
+      this.mode = 'sleep';
+      this.bed.classList.add('is-on');
+    }
 
     // Hello on the first visit, welcome back after that
     if (this.enabled) {
@@ -188,6 +226,7 @@ export class Companion {
     // Poke: hop, wave, say something (with a way to dismiss)
     this.svg.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
+      if (!this.enabled) { this.setEnabled(true); return; } // poking a sleeping Pip wakes it
       this.hopV = 5;
       this.waveUntil = performance.now() + 1400;
       const line = this.pokeLines[Math.floor(Math.random() * this.pokeLines.length)] ?? 'Hi!';
@@ -243,19 +282,46 @@ export class Companion {
     this.bubbleTimer = setTimeout(() => this.bubble.classList.remove('is-on'), ms);
   }
 
+  // "enabled" = awake and roaming; otherwise Pip is in (or heading to) bed
   applyEnabled({ silent }) {
     store.set(KEY_ENABLED, this.enabled ? 'on' : 'off');
-    this.el.classList.toggle('is-off', !this.enabled);
+    this.el.classList.toggle('is-in-bed', !this.enabled);
     if (!this.enabled) this.bubble.classList.remove('is-on');
     if (!silent) this.onToggle?.(this.enabled);
   }
 
   setEnabled(on) {
+    if (on === this.enabled) return;
     this.enabled = on;
     this.applyEnabled({ silent: false });
     if (on) {
+      this.tuckedIn = false;
+      this.bed.classList.remove('is-on');
+      this.mode = 'follow';
+      this.lastPointerMove = performance.now();
       this.hopV = 5;
-      setTimeout(() => this.say('I’m back!', 2000), 200);
+      setTimeout(() => this.say('Morning! I’m up.', 2000), 250);
+    } else {
+      this.mode = 'bedtime';
+      this.tuckedIn = false;
+    }
+  }
+
+  /** Where the bed sits: bottom-left, on the same ground Pip walks on. */
+  bedSpot() {
+    return { x: 58, y: this.ground() };
+  }
+
+  /** Two small ink dots under Pip's feet, fading away. */
+  footprint() {
+    for (let k = 0; k < 2; k++) {
+      const d = this.prints[this.printIndex++ % this.prints.length];
+      const x = this.pos.x + (k ? 7 : -7) * this.facing - 2;
+      const y = this.pos.y + SIZE * 0.42 + (k ? 1 : -1);
+      d.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      d.classList.remove('is-on');
+      void d.offsetWidth; // restart the fade
+      d.classList.add('is-on');
     }
   }
 
@@ -272,6 +338,11 @@ export class Companion {
     const h = window.innerHeight;
     const minX = SIZE * 0.6;
     const maxX = this.isTouch ? w - 120 : w - SIZE * 0.6; // keep clear of back-to-top on phones
+
+    if (!this.enabled) {
+      this.target = this.bedSpot();
+      return;
+    }
 
     if (this.still) {
       this.target = { x: 64, y: this.ground() };
@@ -320,13 +391,24 @@ export class Companion {
 
   // ------------------------------------------------------------------
   update(time) {
-    if (!this.enabled) return;
     const now = performance.now();
     this.chooseTarget(now);
 
+    // Bed: once Pip reaches it, it climbs in and stays asleep
+    if (!this.enabled) {
+      const spot = this.bedSpot();
+      if (this.still) { this.pos.x = spot.x; this.pos.y = spot.y; }
+      if (!this.tuckedIn && Math.hypot(this.pos.x - spot.x, this.pos.y - spot.y) < 8) {
+        this.tuckedIn = true;
+        this.mode = 'sleep';
+        this.bed.classList.add('is-on');
+      }
+      this.bed.style.transform = `translate3d(${(spot.x - 46).toFixed(1)}px, ${(spot.y - 6).toFixed(1)}px, 0)`;
+    }
+
     // Idle thoughts while the visitor reads (desktop: pointer resting;
     // touch: just every so often)
-    if (this.idleLines.length && now > this.nextIdleChat && this.mode !== 'sleep') {
+    if (this.enabled && this.idleLines.length && now > this.nextIdleChat && this.mode !== 'sleep') {
       const resting = this.isTouch || now - this.lastPointerMove > 4000;
       if (resting && this.react(this.idleLines[this.idleIndex++ % this.idleLines.length], 3200)) {
         this.nextIdleChat = now + rand(...IDLE_CHAT_MS);
@@ -345,10 +427,10 @@ export class Companion {
     // ---- travel (damped spring with a speed cap) ---------------------
     const dx = this.target.x - this.pos.x;
     const dy = this.target.y - this.pos.y;
-    const stiffness = this.isTouch ? 0.006 : this.mode === 'wander' ? 0.009 : 0.014;
+    const stiffness = !this.enabled ? 0.02 : this.isTouch ? 0.006 : this.mode === 'wander' ? 0.009 : 0.014;
     this.vel.x = (this.vel.x + dx * stiffness) * 0.84;
     this.vel.y = (this.vel.y + dy * stiffness) * 0.84;
-    const maxSpeed = this.isTouch ? 2.2 : 9;
+    const maxSpeed = !this.enabled ? 5 : this.isTouch ? 2.2 : 9;
     const speed = Math.hypot(this.vel.x, this.vel.y);
     if (speed > maxSpeed) {
       this.vel.x *= maxSpeed / speed;
@@ -357,19 +439,19 @@ export class Companion {
     if (this.still) this.vel.x = this.vel.y = 0;
     this.pos.x += this.vel.x;
     this.pos.y += this.vel.y;
-    if (this.isTouch || this.still) this.pos.y += (this.target.y - this.pos.y) * 0.18;
+    if ((this.isTouch || this.still) && this.enabled) this.pos.y += (this.target.y - this.pos.y) * 0.18;
     const moving = Math.hypot(this.vel.x, this.vel.y) > 0.35;
 
     // ---- scroll: a fast scroll gets a (rate-limited) hop -------------
     const scrollV = window.scrollY - this.lastScrollY;
     this.lastScrollY = window.scrollY;
-    if (!this.still && this.hop === 0 && Math.abs(scrollV) > 40 && now - this.lastScrollHop > 1500) {
+    if (!this.still && !this.tuckedIn && this.hop === 0 && Math.abs(scrollV) > 40 && now - this.lastScrollHop > 1500) {
       this.hopV = 2.6 + Math.min(Math.abs(scrollV) / 40, 2);
       this.lastScrollHop = now;
     }
 
     // ---- hopping gait (small, springy hops while travelling) ---------
-    if (!this.still && moving && this.hop === 0 && this.hopV === 0 && this.mode !== 'sleep') {
+    if (!this.still && !this.tuckedIn && moving && this.hop === 0 && this.hopV === 0 && this.mode !== 'sleep') {
       this.hopV = 1.2 + Math.min(Math.hypot(this.vel.x, this.vel.y) * 0.22, 2.2);
     }
     if (this.hopV !== 0 || this.hop > 0) {
@@ -379,6 +461,7 @@ export class Companion {
         this.hop = 0;
         this.hopV = 0;
         this.squash = 1; // landing squish
+        if (moving && !this.still) this.footprint();
       }
     }
     this.squash *= 0.82;

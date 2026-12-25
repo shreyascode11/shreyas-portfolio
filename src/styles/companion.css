@@ -11,7 +11,45 @@
   transition: opacity 0.35s var(--ease-out);
   will-change: transform;
 }
-.pip.is-off { opacity: 0; visibility: hidden; transition: opacity 0.4s var(--ease-out), visibility 0s 0.4s; }
+/* smaller under the blanket — scale the drawing, not the positioned box */
+.pip.is-in-bed .pip__rig { transform: scale(0.86); transform-origin: 50% 85%; }
+
+/* Pip's bed — bottom-left, shown while Pip sleeps; it's the wake button */
+.pip-bed {
+  position: fixed; top: 0; left: 0;
+  z-index: 104; /* in front of Pip, so the blanket tucks it in */
+  width: 92px; height: 46px;
+  padding: 0;
+  opacity: 0; visibility: hidden;
+  cursor: pointer;
+  transition: opacity 0.3s var(--ease-out), visibility 0s 0.3s;
+}
+.pip-bed.is-on { opacity: 1; visibility: visible; transition: opacity 0.3s var(--ease-out); }
+.pip-bed svg { width: 100%; height: 100%; overflow: visible; }
+.pip-bed__frame, .pip-bed__pillow, .pip-bed__blanket {
+  stroke: var(--text); stroke-width: 2.4;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.pip-bed__frame { fill: none; }
+.pip-bed__pillow { fill: var(--bg); }
+.pip-bed__blanket { fill: color-mix(in srgb, var(--accent) 70%, var(--bg)); stroke: none; }
+.pip-bed:hover .pip-bed__blanket { fill: var(--accent); }
+.pip-bed:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
+html.menu-open .pip-bed { opacity: 0; pointer-events: none; }
+
+/* Ink footprints, fading where Pip landed */
+.pip-print {
+  position: fixed; top: 0; left: 0;
+  z-index: 103;
+  width: 4px; height: 3px;
+  border-radius: 50%;
+  background: var(--text);
+  opacity: 0;
+  pointer-events: none;
+}
+.pip-print.is-on { animation: pip-print 1.6s ease-out forwards; }
+@keyframes pip-print { from { opacity: 0.45; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pip-print { display: none; } }
 html.menu-open .pip { opacity: 0; }
 /* Stepping out of the way: typing, menu open, or a link under Pip */
 .pip.is-away { opacity: 0; }

@@ -580,7 +580,7 @@ function buildCommands({ goTo, theme, smoothScroll, companion }) {
     ]),
     {
       group: 'Actions',
-      label: () => (companion.current?.enabled === false ? 'Bring Pip back' : 'Hide Pip, the doodle'),
+      label: () => (companion.current?.enabled === false ? 'Wake Pip up' : 'Put Pip to bed'),
       hint: 'companion', keywords: ['pip', 'doodle', 'companion', 'buddy', 'mascot'],
       run: () => companion.current?.toggle()
     },
@@ -1281,7 +1281,7 @@ async function setupCompanion() {
   const syncMenu = (on) => {
     if (!menuToggle) return;
     menuToggle.hidden = false;
-    menuToggle.textContent = on ? 'Hide Pip, the doodle' : 'Bring Pip back';
+    menuToggle.textContent = on ? 'Put Pip to bed' : 'Wake Pip up';
   };
 
   const pip = new Companion({
@@ -1290,7 +1290,7 @@ async function setupCompanion() {
     spots,
     onToggle: (on) => {
       syncMenu(on);
-      toast(on ? 'Pip is back' : `Pip is napping — ${isTouch ? 'the menu' : '⌘K'} brings Pip back`);
+      toast(on ? 'Pip is up' : 'Pip’s asleep in the corner — tap the bed to wake Pip');
     },
     greeting: 'Hi! I’m Pip. I’ll tag along.',
     welcomeBack: 'Welcome back! I kept your spot warm.',
