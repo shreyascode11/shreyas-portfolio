@@ -127,7 +127,7 @@ export class PipBridge {
         </header>
         <div class="agent__steps" aria-hidden="true">${LEVELS.map(() => '<span class="agent__pip"></span>').join('')}</div>
         <div class="pb__brief">
-          <p class="lp__name"><span class="agent__bot">${icon.bridge}</span><span data-pb-name></span></p>
+          <p class="pb__name"><span class="agent__bot">${icon.bridge}</span><span data-pb-name></span></p>
           <p class="agent__intro" data-pb-brief></p>
         </div>
         <div class="pb__view" data-pb-view>

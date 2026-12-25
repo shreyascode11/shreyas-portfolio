@@ -1,4 +1,4 @@
-/* Games: side quests, achievements, Break the Agent, Least Privilege and
+/* Games: side quests, achievements, Pip Flip, Break the Agent and
    Bridge for Pip. Loaded with the games modules (never on first paint).
    Site tokens only (tokens.css). */
 
@@ -49,9 +49,7 @@ html.modal-open .cursor, html.modal-open .cursor-smoke { opacity: 0 !important; 
 @keyframes gd-in { from { opacity: 0; transform: translateY(12px); } }
 .gd__panel:focus { outline: none; }
 .gd__panel > * { flex-shrink: 0; } /* the panel scrolls; its parts never squash */
-.gd__panel { scroll-padding-top: 6.5rem; } /* focused things clear the sticky header… */
-.lp .gd__panel { scroll-padding-bottom: 6rem; } /* …and Least Privilege's ship bar */
-.lp__result { scroll-margin-bottom: 6rem; }
+.gd__panel { scroll-padding-top: 6.5rem; } /* focused things clear the sticky header */
 /* inside a game window the toast sits at the top, clear of the buttons */
 dialog .toast { top: 1rem; bottom: auto; }
 .gd__panel {
@@ -265,111 +263,57 @@ dialog .toast { top: 1rem; bottom: auto; }
 .agent__share-note { color: var(--muted); font-size: 0.6875rem; }
 .agent__again:focus-visible, .ach__play:focus-visible, .ach__reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* ---- Least Privilege ---------------------------------------------------- */
-@media (min-width: 601px) { .gd.lp { width: min(60rem, calc(100vw - 2rem)); } }
-.lp__board { display: grid; gap: 1rem; }
-@media (min-width: 900px) {
-  .lp__board { grid-template-columns: minmax(0, 1fr) 17.5rem; align-items: start; }
-  .lp__paths { position: sticky; top: 5.75rem; } /* stays in view while you flip switches */
+/* ---- Pip Flip ----------------------------------------------------------- */
+@media (min-width: 601px) { .gd.flip { width: min(54rem, calc(100vw - 2rem)); } }
+.flip__modes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.flip__mode {
+  min-height: 2.75rem; padding: 0 1.1rem;
+  border: 1px solid var(--line); border-radius: var(--radius-pill);
+  color: var(--muted);
+  transition: border-color 0.2s var(--ease-out), color 0.2s var(--ease-out), background 0.2s var(--ease-out);
 }
-.lp__job { display: grid; gap: 0.5rem; }
-.lp__name { display: flex; align-items: center; gap: 0.6rem; font-size: 1.15rem; font-weight: 600; }
-.lp__task { font-size: 1.05rem; line-height: 1.5; }
-.lp__label { color: var(--muted); font-size: 0.6875rem; margin-right: 0.35rem; }
-.lp__how { color: var(--muted); font-size: 0.9375rem; }
-.lp__tools { display: grid; gap: 0.75rem; }
-.lp__tool { border: 1px solid var(--line); border-radius: calc(var(--radius) / 1.5); overflow: hidden; }
-.lp__tool-name { padding: 0.55rem 0.9rem; color: var(--muted); font-size: 0.6875rem; background: color-mix(in srgb, var(--text) 3%, transparent); }
-.lp__scope {
-  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-  width: 100%; min-height: 3.5rem;
-  padding: 0.75rem 0.9rem;
-  text-align: left; color: var(--text);
-  border-top: 1px solid var(--line);
-  box-shadow: inset 0 0 0 var(--accent);
-  transition: background 0.15s var(--ease-out), box-shadow 0.2s var(--ease-out), color 0.2s var(--ease-out);
+.flip__mode:hover { color: var(--text); border-color: var(--text); }
+.flip__mode:active { opacity: 0.8; }
+.flip__mode:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.flip__mode[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.flip__stage {
+  position: relative;
+  border: 1px solid var(--line); border-radius: calc(var(--radius) / 1.5);
+  overflow: hidden;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.lp__scope:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
-.lp__scope:active { background: color-mix(in srgb, var(--text) 8%, transparent); }
-.lp__scope:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.lp__scope.is-risk { box-shadow: inset 3px 0 0 var(--accent); }
-.lp__scope[aria-checked='false'] { color: var(--muted); }
-.lp__scope-text { display: grid; gap: 0.25rem; min-width: 0; }
-.lp__scope-id { font-size: 0.8125rem; text-transform: none; letter-spacing: 0.01em; }
-.lp__scope[aria-checked='false'] .lp__scope-id { text-decoration: line-through; text-decoration-color: var(--muted); }
-.lp__scope-what { font-size: 0.9375rem; }
-.lp__caps { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.15rem; }
-.lp__cap {
-  font-family: var(--font-mono); font-size: 0.6875rem; line-height: 1.2;
-  padding: 0.15rem 0.5rem; border-radius: var(--radius-pill);
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line)); color: var(--text);
+.flip__canvas { display: block; width: 100%; }
+.flip__canvas:focus { outline: none; }
+.flip__stage:has(.flip__canvas:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+html.has-cursor .gd .flip__stage, html.has-cursor .gd .flip__canvas { cursor: pointer; }
+.flip__msg {
+  position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%);
+  display: grid; gap: 0.3rem; justify-items: center; text-align: center;
+  padding: 0.6rem 1rem; border-radius: calc(var(--radius) / 2);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  pointer-events: none;
 }
-.lp__cap--safe { border-style: dashed; border-color: var(--line); color: var(--muted); }
-.lp__scope[aria-checked='false'] .lp__cap { border-color: var(--line); color: var(--muted); }
-.lp__switch {
-  position: relative; flex: none;
-  width: 2.6rem; height: 1.5rem; border-radius: var(--radius-pill);
-  border: 1px solid var(--muted); background: transparent;
-  transition: background 0.2s var(--ease-out), border-color 0.2s var(--ease-out);
+.flip__msg-title { font-weight: 600; font-size: clamp(0.95rem, 2vw, 1.1rem); }
+.flip__msg-sub { color: var(--muted); font-size: 0.6875rem; }
+.flip__over {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--accent); border-radius: calc(var(--radius) / 1.5);
+  animation: gd-in 0.22s var(--ease-out);
 }
-.lp__switch span {
-  position: absolute; top: 50%; left: 0.2rem;
-  width: 1rem; height: 1rem; border-radius: 50%;
-  background: var(--muted);
-  transform: translateY(-50%);
-  transition: transform 0.2s var(--ease-out), background 0.2s var(--ease-out);
-}
-.lp__scope[aria-checked='true'] .lp__switch { background: var(--text); border-color: var(--text); }
-.lp__scope[aria-checked='true'] .lp__switch span { background: var(--bg); transform: translate(1.05rem, -50%); }
-
-.lp__paths { display: grid; gap: 0.6rem; padding: 0.9rem 1rem; border: 1px solid var(--accent); border-radius: calc(var(--radius) / 1.5); }
-.lp__paths.is-clear { border-color: var(--line); }
-.lp__paths-title { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; }
-.lp__paths-title .gi { color: var(--accent); }
-.lp__paths.is-clear .lp__paths-title .gi { color: var(--muted); }
-.lp__paths-list { display: grid; gap: 0.6rem; }
-.lp__path { display: grid; gap: 0.15rem; }
-.lp__path-name { font-weight: 600; }
-.lp__path-why { color: var(--muted); font-size: 0.9375rem; }
-.lp__path-via { color: var(--text); font-size: 0.6875rem; text-transform: none; letter-spacing: 0.01em; overflow-wrap: anywhere; }
-.lp__path--none { color: var(--muted); }
-
-.lp__bar {
-  position: sticky; bottom: calc(-1 * clamp(1.25rem, 3vw, 1.75rem)); z-index: 1;
-  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-  margin: 0 calc(-1 * clamp(1.25rem, 3vw, 1.75rem)) calc(-1 * clamp(1.25rem, 3vw, 1.75rem));
-  padding: 0.85rem clamp(1.25rem, 3vw, 1.75rem);
-  background: var(--bg); border-top: 1px solid var(--line);
-}
-.lp__status {
-  min-height: 2.75rem; padding: 0 0.25rem;
-  color: var(--muted); font-size: 0.6875rem; text-align: left;
-  text-decoration: underline dotted; text-underline-offset: 3px;
-}
-.lp__status:hover { color: var(--text); }
-.lp__status:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (min-width: 900px) { .lp__status { text-decoration: none; } } /* the panel is already beside you */
-.lp__ship { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 1rem; min-height: 2.75rem; }
-.lp__ship:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.lp__result { display: grid; gap: 0.75rem; padding: 1rem; border: 1px dashed var(--muted); border-radius: calc(var(--radius) / 1.5); }
-.lp__result.is-win { border: 1px solid var(--accent); }
-.lp__result .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; }
-.lp__result .btn--fill { font-size: 1rem; }
-.lp__verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.lp__verdict .gi { color: var(--accent); }
-.lp__msg { line-height: 1.5; }
-.lp__stars { display: inline-flex; gap: 0.15rem; margin-left: auto; }
-.lp__stars .gi { color: var(--line); width: 1rem; height: 1rem; }
-.lp__stars .is-on .gi { color: var(--accent); fill: currentColor; }
-.lp__rounds { display: grid; border-top: 1px solid var(--line); }
-.lp__rounds li { display: flex; align-items: center; gap: 0.75rem; border-bottom: 1px solid var(--line); }
-.lp__rounds li > span:first-child { flex: 1; }
-.lp__rounds .lp__stars { margin-left: 0; }
-.lp.is-cleared .lp__how, .lp.is-cleared .lp__board, .lp.is-cleared .lp__bar,
-.lp.is-done .lp__how, .lp.is-done .lp__task, .lp.is-done .lp__board, .lp.is-done .lp__bar { display: none; }
+.flip__over-main { display: grid; gap: 0.15rem; }
+.flip__kicker { color: var(--text); font-size: 0.75rem; }
+.flip__score { font-family: var(--font-display); font-size: clamp(2.25rem, 6vw, 3.25rem); font-weight: 700; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.flip__best { color: var(--muted); font-size: 0.6875rem; }
+.flip__over-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+.flip__over-actions .btn { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-size: 1rem; }
+.flip__over-actions .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.flip__stats { color: var(--muted); font-size: 0.6875rem; }
 
 /* ---- Bridge for Pip ----------------------------------------------------- */
 .pb__brief { display: grid; gap: 0.5rem; }
+.pb__name { display: flex; align-items: center; gap: 0.6rem; font-size: 1.15rem; font-weight: 600; }
 .pb__view {
   position: relative; overflow: hidden;
   height: 200px;
@@ -468,6 +412,6 @@ html.has-cursor .gd .pb__go[aria-disabled='true'] { cursor: progress; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gd[open], .nav__trophy.is-pop, .pb__pip.is-walking svg { animation: none; }
-  .agent__pip, .ach__bar span, .lp__switch, .lp__switch span, .lp__scope { transition: none; }
+  .gd[open], .nav__trophy.is-pop, .pb__pip.is-walking svg, .flip__over { animation: none; }
+  .agent__pip, .ach__bar span, .flip__mode { transition: none; }
 }

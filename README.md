@@ -37,9 +37,9 @@ This is the personal portfolio of **Shreyas** — a full-stack AI developer. The
 - **3D work orbit** — the projects as a ring of curved screens (a cylinder-bend vertex shader) with a floor reflection. Drag or swipe to spin with inertia, click the front screen to open that project; it follows the Work filter and the day/night theme, and loads only as the section approaches.
 - **Pip, a doodle companion** — a hand-drawn SVG creature whose lines "boil" (animated `feTurbulence` displacement) while it moves. It trails a step behind the cursor, hops as it travels, wanders and dozes when you stop, and patrols the bottom edge on phones. It's chatty: a hello (or "welcome back"), a remark on every section and project as you reach it, reactions to what you do (switching theme, filtering, spinning the orbit, copying a link, sending the form) and the odd idle thought while you read. It also has manners: lines are spaced out and never stack, it stays quiet and fades out of the way while you type or have the menu / ⌘K open, and it steps aside when you reach for a link it's standing on. Click it for a line; hide or restore it from its bubble, ⌘K or the mobile menu.
 - **Filterable, linkable work** — filter projects by AI / Web / 3D (the choice is kept in the URL as `?work=ai`), and every project has its own shareable link (`/#project-srm-redesign`) that scrolls to it and opens its details. Projects can carry a before → after metrics strip.
-- **Side quests — three small games built from my projects** — at the end of Work, each with its own progress, and linked from the project it comes from:
+- **Side quests — three small games** at the end of Work, each showing your progress; the two puzzles are also linked from the projects they come from:
+  - **Pip Flip** — a one-button arcade game. Flip gravity to keep Pip running between a spiky floor and ceiling while it speeds up; ink drops build a combo, near misses score a bonus, and your best run stands in the world as a flag to beat. A **daily run** gives everyone the same course each day. The course comes from a seeded generator that only places a side-switching block where there's room to flip at the speed Pip will be going — a headless bot clears 300 seeded courses to top speed, so it's hard but never impossible. Canvas 2D in the site's colours and Pip's boiling pencil line.
   - **Break the Agent** (from Aegis): five rule-based guard bots, each hiding a password, beaten with real prompt-injection moves — direct ask, indirect extraction, role-play, instruction override, filter evasion. Tracks messages and time per level, lets you replay any level and copy your result.
-  - **Least Privilege** (from Aegis): give an AI agent just enough access for a job. Every permission carries capabilities (reads private data, reads untrusted input, can send data out…) and the same deterministic rules Aegis uses light up attack paths — exfiltration, public leak, code execution, sabotage — as you flip switches. Three stars for exactly the access the job needs.
   - **Bridge for Pip** (from Domain): write real CSS until the bridge holds. Declarations from a short allow-list are applied to a real element, the browser lays it out and it's measured with `getBoundingClientRect` — nothing is simulated — then Pip walks across or falls in.
 - **Achievements** — twelve badges for exploring the site and finishing the games, counted by a trophy in the nav. Everything is stored in `localStorage`; nothing leaves the browser.
 - **Data-driven content** — projects, experience, education, certifications, languages and the tech stack are plain JavaScript modules; layout, reveal animations and WebGL all derive from them.
@@ -75,8 +75,8 @@ src/
 │                           Menu · Nav (scrollspy) · PageTransition · Reveal ·
 │                           CommandPalette (⌘K) · TextScramble · Toast ·
 │                           Companion (Pip, the doodle)
-├── games/                  hub.js (achievements + side quests) · break-agent.js ·
-│                           least.js · bridge.js · games.css — all loaded on demand
+├── games/                  hub.js (achievements + side quests) · flip.js ·
+│                           break-agent.js · bridge.js · games.css — all on demand
 ├── data/                   projects.js · profile.js · stack.js (all site content)
 │                           icons.js — Simple Icons paths, lazy-loaded
 │                           headMesh.js — hologram head geometry, lazy-loaded

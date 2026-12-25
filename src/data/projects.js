@@ -65,7 +65,7 @@ export const projects = [
       live: "https://aegis-playground.vercel.app",
       github: "https://github.com/prince-rai88/aegis-mcp"
     },
-    game: { id: "least", label: "Least Privilege" },
+    game: { id: "agent", label: "Break the Agent" },
     image: "/assets/projects/aegis.jpg"
   },
   {

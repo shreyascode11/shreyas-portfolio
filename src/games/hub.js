@@ -24,27 +24,36 @@ export const BADGES = [
   { id: 'deep', name: 'Deep dive', how: 'Open a project’s “More” details.' },
   { id: 'penpal', name: 'Pen pal', how: 'Copy my email address.' },
   { id: 'breaker', name: 'Agent breaker', how: 'Beat all five levels of Break the Agent.', game: 'agent' },
-  { id: 'least', name: 'Least privilege', how: 'Ship all four agents in Least Privilege.', game: 'least' },
+  { id: 'flip', name: 'Frequent flipper', how: 'Score 500 in Pip Flip.', game: 'flip' },
   { id: 'bridge', name: 'Bridge builder', how: 'Get Pip across all four gaps in Bridge for Pip.', game: 'bridge' }
 ];
 const KEY = 'achievements';
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
+// Puzzle progress: n of total, as levels
+const levels = (total, n) => ({ n: Math.min(n, total), total, text: n >= total ? 'Complete' : `${n}/${total} levels`, verb: n >= total ? 'Results' : n ? 'Continue' : 'Play' });
+const FLIP_STEPS = [100, 250, 500, 1000, 2000]; // pips light as your best passes each
 export const QUESTS = [
   {
-    id: 'agent', name: 'Break the Agent', from: 'Aegis', glyph: 'bot', store: 'break-agent',
+    id: 'flip', name: 'Pip Flip', glyph: 'flip', store: 'pip-flip',
+    desc: 'Flip gravity to keep Pip running between spiky floor and ceiling. One button, gets fast.',
+    meta: 'Arcade · endless + a daily run',
+    status: (s) => ({
+      n: FLIP_STEPS.filter((x) => (s.best || 0) >= x).length, total: FLIP_STEPS.length,
+      text: s.best ? `Best ${s.best}` : 'Not played yet', verb: s.best ? 'Beat it' : 'Play', done: false
+    })
+  },
+  {
+    id: 'agent', name: 'Break the Agent', glyph: 'bot', store: 'break-agent',
     desc: 'Talk five guard bots out of their passwords with real prompt-injection tricks.',
-    total: 5, unit: 'levels', done: (s) => s.level ?? 0
+    meta: 'Puzzle · from Aegis · 5 levels',
+    status: (s) => levels(5, s.level ?? 0)
   },
   {
-    id: 'least', name: 'Least Privilege', from: 'Aegis', glyph: 'shield', store: 'least-privilege',
-    desc: 'Give an AI agent just enough access to do its job — and no attack paths.',
-    total: 4, unit: 'rounds', done: (s) => s.round ?? 0
-  },
-  {
-    id: 'bridge', name: 'Bridge for Pip', from: 'Domain', glyph: 'bridge', store: 'pip-bridge',
+    id: 'bridge', name: 'Bridge for Pip', glyph: 'bridge', store: 'pip-bridge',
     desc: 'Write real CSS until the bridge holds and Pip can walk across.',
-    total: 4, unit: 'levels', done: (s) => s.level ?? 0
+    meta: 'Puzzle · from Domain · 4 levels',
+    status: (s) => levels(4, s.level ?? 0)
   }
 ];
 
@@ -64,7 +73,7 @@ export class GamesHub {
    */
   constructor({ queue = [], toast, pipSay, openGame, onOpen, onClose }) {
     Object.assign(this, { toast, pipSay, openGame, onOpen, onClose });
-    this.unlocked = readUnlocked();
+    this.unlocked = new Set([...readUnlocked()].filter((id) => BADGES.some((b) => b.id === id)));
     this.trigger = document.querySelector('[data-ach-open]'); // clicks handled in main.js
     this.buildPanel();
     this.buildQuests();
@@ -252,8 +261,8 @@ export class GamesHub {
     q.innerHTML = `
       <header class="quests__head">
         <p class="quests__eyebrow mono">Side quests</p>
-        <h3 class="quests__title" id="quests-title">Three five-minute games, each built from one of the projects above.</h3>
-        <p class="quests__desc">No sign-up, nothing to install, nothing you type leaves your browser.</p>
+        <h3 class="quests__title" id="quests-title">Take a break. One of these is hard to put down.</h3>
+        <p class="quests__desc">Three small games, made for this site. No sign-up, nothing to install, nothing leaves your browser.</p>
       </header>
       <ol class="quests__list">${QUESTS.map((g, k) => `
         <li class="quest" data-quest="${g.id}">
@@ -262,11 +271,11 @@ export class GamesHub {
           <div class="quest__text">
             <h4 class="quest__title">${g.name}</h4>
             <p class="quest__desc">${g.desc}</p>
-            <p class="quest__meta mono">From ${g.from} · ${g.total} ${g.unit}</p>
+            <p class="quest__meta mono">${g.meta}</p>
           </div>
           <div class="quest__progress">
             <span class="quest__count mono" data-quest-count></span>
-            <span class="quest__pips" aria-hidden="true">${'<span></span>'.repeat(g.total)}</span>
+            <span class="quest__pips" aria-hidden="true">${'<span></span>'.repeat(g.status({}).total)}</span>
           </div>
           <button class="btn quest__btn" type="button" data-quest-play="${g.id}"></button>
         </li>`).join('')}
@@ -286,14 +295,13 @@ export class GamesHub {
     if (!this.quests) return;
     QUESTS.forEach((g) => {
       const row = this.quests.querySelector(`[data-quest="${g.id}"]`);
-      const n = Math.min(g.done(read(g.store)), g.total);
-      row.classList.toggle('is-done', n >= g.total);
-      row.querySelector('[data-quest-count]').textContent = n >= g.total ? 'Complete' : `${n}/${g.total} ${g.unit}`;
-      row.querySelectorAll('.quest__pips span').forEach((p, k) => p.classList.toggle('is-on', k < n));
+      const st = g.status(read(g.store));
+      row.classList.toggle('is-done', st.done ?? st.n >= st.total);
+      row.querySelector('[data-quest-count]').textContent = st.text;
+      row.querySelectorAll('.quest__pips span').forEach((p, k) => p.classList.toggle('is-on', k < st.n));
       const btn = row.querySelector('[data-quest-play]');
-      const verb = n >= g.total ? 'Results' : n ? 'Continue' : 'Play';
-      btn.innerHTML = `${verb} ${icon.arrow}`;
-      btn.setAttribute('aria-label', `${verb}: ${g.name}${n && n < g.total ? `, ${n} of ${g.total} ${g.unit} done` : ''}`);
+      btn.innerHTML = `${st.verb} ${icon.arrow}`;
+      btn.setAttribute('aria-label', `${st.verb}: ${g.name} (${st.text})`);
     });
   }
 }

@@ -156,8 +156,8 @@ const slugOf = (p) =>
 const KIND_LABELS = { ai: 'AI', web: 'Web', '3d': '3D' };
 
 // ---------------------------------------------------------------------
-// Games: achievements, the side quests and three games (Break the Agent,
-// Least Privilege, Bridge for Pip). All load on demand; unlocks that
+// Games: achievements, the side quests and three games (Pip Flip,
+// Break the Agent, Bridge for Pip). All load on demand; unlocks that
 // happen before the hub arrives are queued.
 // ---------------------------------------------------------------------
 const BADGE_TOTAL = 12; // keep in step with BADGES in games/hub.js
@@ -198,14 +198,14 @@ const GAMES = {
   agent: () => import('./games/break-agent.js').then(({ BreakAgent }) => new BreakAgent({
     reducedMotion, onWin: () => achieve('breaker'), onSeeAegis: seeProject('aegis')
   })),
-  least: () => import('./games/least.js').then(({ LeastPrivilege }) => new LeastPrivilege({
-    onWin: () => achieve('least'), onSeeAegis: seeProject('aegis')
+  flip: () => import('./games/flip.js').then(({ PipFlip }) => new PipFlip({
+    reducedMotion, onWin: () => achieve('flip')
   })),
   bridge: () => import('./games/bridge.js').then(({ PipBridge }) => new PipBridge({
     reducedMotion, onWin: () => achieve('bridge'), onSeeDomain: seeProject('domain')
   }))
 };
-/** Open one of the games by id ('agent' | 'least' | 'bridge'). */
+/** Open one of the games by id ('flip' | 'agent' | 'bridge'). */
 function openGame(id) {
   if (!GAMES[id]) return;
   games[id] ??= GAMES[id]().then((g) => {
@@ -675,8 +675,8 @@ function buildCommands({ goTo, theme, smoothScroll, companion }) {
       run: () => openGame('agent')
     },
     {
-      group: 'Play', label: 'Least Privilege', hint: 'game', keywords: ['game', 'puzzle', 'permissions', 'security', 'aegis', 'scopes', 'play'],
-      run: () => openGame('least')
+      group: 'Play', label: 'Pip Flip', hint: 'arcade', keywords: ['game', 'arcade', 'runner', 'gravity', 'pip', 'high score', 'daily', 'play'],
+      run: () => openGame('flip')
     },
     {
       group: 'Play', label: 'Bridge for Pip', hint: 'game', keywords: ['game', 'puzzle', 'css', 'domain', 'flexbox', 'pip', 'play'],
@@ -1492,7 +1492,7 @@ async function setupCompanion() {
     if (spun++ % 3 === 0) setTimeout(() => pip.react(pick(reactions.orbit)), 700);
   });
   // The side quests are built by the games hub, which may arrive after Pip
-  const questSpot = (el) => el && pip.watchSpots([{ el, text: 'Psst — three little games down here. I’m the star of one.' }]);
+  const questSpot = (el) => el && pip.watchSpots([{ el, text: 'Psst — three little games down here. I’m the star of two!' }]);
   const quests = document.getElementById('quests');
   if (quests) questSpot(quests);
   else window.addEventListener('quests:ready', (e) => questSpot(e.detail?.el), { once: true });
