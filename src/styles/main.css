@@ -959,7 +959,7 @@ button[aria-busy='true']::after, a[aria-busy='true']::after {
 /* =====================================================================
    CONTACT / FOOTER — oversized CTA
    ===================================================================== */
-.contact { padding-bottom: 0; }
+.contact { padding-bottom: 0; isolation: isolate; /* keeps the eclipse behind the links */ overflow-x: clip; }
 
 /* Availability badge with a pulsing accent dot */
 .contact__badge {
@@ -1084,9 +1084,15 @@ button[aria-busy='true']::after, a[aria-busy='true']::after {
 }
 .btn--fill:hover { background: var(--text); border-color: var(--text); color: var(--bg); }
 
+/* Stage for the closing wordmark: sky above it, the footer rule as the
+   horizon the eclipse rises from */
+.finale {
+  position: relative;
+  padding-top: clamp(8rem, 20vw, 19rem);
+  padding-bottom: clamp(2rem, 5vh, 3.5rem);
+}
 /* Closing wordmark (font-size set by initWordmark) */
 .wordmark {
-  margin-top: clamp(5rem, 12vh, 9rem);
   overflow: hidden;
   line-height: 0.78;
   padding-top: 0.04em;
@@ -1104,7 +1110,7 @@ button[aria-busy='true']::after, a[aria-busy='true']::after {
   letter-spacing: -0.045em;
   line-height: 0.82;
   text-transform: uppercase;
-  background: linear-gradient(to bottom, var(--text) 20%, color-mix(in srgb, var(--text) 8%, transparent) 100%);
+  background: linear-gradient(to bottom, var(--text) 20%, color-mix(in srgb, var(--text) 8%, var(--bg)) 100%); /* opaque: the letters block the light behind them */
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1112,7 +1118,6 @@ button[aria-busy='true']::after, a[aria-busy='true']::after {
 }
 
 .footer {
-  margin-top: clamp(2rem, 5vh, 3.5rem);
   padding-block: 2rem;
   border-top: 1px solid var(--line);
   display: flex; align-items: center; justify-content: space-between;
