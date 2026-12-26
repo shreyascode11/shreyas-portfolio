@@ -1516,7 +1516,7 @@ async function boot() {
   let distortion = null;
   let orbit = null;
   let holo = null;
-  let echo = null;
+  let hideout = null;
   const companion = { current: null };
   let curtainUp = false; // preloader has exited
 
@@ -1637,7 +1637,7 @@ async function boot() {
   initProjectCountStat();
   setupOrbit(goTo, (o) => (orbit = o));
   setupHologram((h) => (holo = h));
-  setupEcho((e) => (echo = e));
+  setupHideout((h) => (hideout = h));
   initProgress();
   initWordmark();
 
@@ -1684,7 +1684,7 @@ async function boot() {
     if (visible.work) distortion?.update(time);
     if (visible.orbit) orbit?.update(time);
     if (visible.holo && !reducedMotion) holo?.update(time);
-    if (visible.finale && !echo?.still) echo?.update(time);
+    if (visible.finale && !hideout?.still) hideout?.update(time);
     companion.current?.update(time);
     cursor?.update();
   });
@@ -1812,15 +1812,15 @@ function setupHologram(onReady) {
 }
 
 // ---------------------------------------------------------------------
-// Line-art echoes behind the closing wordmark, loaded as it comes near.
+// Pip's friends, hiding behind the closing wordmark. Loaded as it comes near.
 // ---------------------------------------------------------------------
-function setupEcho(onReady) {
+function setupHideout(onReady) {
   const root = document.querySelector('[data-finale]');
   if (!root) return;
   whenNear(root, '100% 0px', { idleFallback: false })
-    .then(() => import('./modules/Echo.js'))
-    .then(({ Echo }) => onReady(new Echo(root, { isTouch, still: reducedMotion || liteDevice })))
-    .catch((err) => console.error('Echo failed:', err));
+    .then(() => import('./modules/Hideout.js'))
+    .then(({ Hideout }) => onReady(new Hideout(root, { isTouch, still: reducedMotion || liteDevice })))
+    .catch((err) => console.error('Hideout failed:', err));
 }
 
 // ---------------------------------------------------------------------

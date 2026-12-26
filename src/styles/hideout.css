@@ -1,0 +1,41 @@
+/* Loaded with Hideout.js. Decoration only: the layout that makes room
+   for it (.finale) lives in main.css, so nothing shifts on arrival. */
+.hideout {
+  position: absolute; inset: 0;
+  z-index: -1; /* behind the letters, which do the hiding */
+  pointer-events: none;
+}
+/* The part of the stage a friend can be seen in: its lower edge sits
+   behind the letter, so ducking below it is out of sight */
+.friend { position: absolute; overflow: hidden; }
+.friend.is-out { overflow: visible; }
+.friend__svg {
+  position: absolute; top: 0; left: 0;
+  overflow: visible;
+  transform-origin: 50% 60%;
+  will-change: transform;
+  visibility: hidden; /* until placed */
+}
+.friend__svg.is-placed { visibility: visible; }
+.friend__svg * { transform-box: fill-box; transform-origin: center; }
+.friend path, .friend circle, .friend ellipse {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 3.4;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.friend .f-body { fill: var(--bg); }
+.friend .f-solid { fill: var(--text); stroke: none; }
+.friend .f-bulb { fill: var(--accent); stroke-width: 2.8; }
+.friend .f-shine { fill: var(--bg); stroke: none; }
+.friend .f-cheek { stroke: var(--accent); stroke-width: 2.8; }
+.friend .f-hatch { stroke-width: 2.2; opacity: 0.55; }
+.friend .f-arm--l { transform-origin: 100% 60%; }
+.friend .f-arm--r { transform-origin: 0% 60%; }
+.friend .f-top { transform-origin: 50% 100%; }
+.friend .f-gasp { display: none; }
+.friend.is-startled .f-gasp { display: block; }
+.friend.is-startled .f-smile { display: none; }
+@media (max-width: 600px) {
+  .friend path, .friend circle, .friend ellipse { stroke-width: 4.4; }
+}
