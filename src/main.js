@@ -59,7 +59,13 @@ function supportsWebGL() {
 // The hero scene runs everywhere WebGL exists (phones get a lighter
 // quality tier). Hover-driven extras (image distortion, custom cursor)
 // stay desktop-only since touch has no hover.
-const useHeroGL = !reducedMotion && supportsWebGL();
+// Lite devices get the static gradient instead of ~120 KB of three.js:
+// Data Saver on, ≤2 GB of memory or a 2G link. (Chromium-only signals,
+// so everything else keeps the full scene.)
+const conn = navigator.connection;
+const liteDevice = Boolean(conn?.saveData) || /(^|-)2g$/.test(conn?.effectiveType ?? '') ||
+  (navigator.deviceMemory > 0 && navigator.deviceMemory <= 2);
+const useHeroGL = !reducedMotion && !liteDevice && supportsWebGL();
 const useDistortion = useHeroGL && !isTouch;
 
 // Phones: the address bar sliding in/out (it reappears as you scroll up)
@@ -173,7 +179,7 @@ function loadGames() {
       queue: achQueue.splice(0),
       toast,
       pipSay: (kind) => pipSay(kind),
-      openGame: (id) => openGame(id),
+      openGame: (id, btn) => openGame(id, btn),
       onOpen: lockPage,
       onClose: unlockPage
     });
@@ -187,11 +193,48 @@ function loadGames() {
 function lockPage() {
   gamesCtx.smoothScroll?.stop();
   document.documentElement.classList.add('modal-open');
+  trackKeyboard(true);
 }
 function unlockPage() {
-  if (document.querySelector('dialog.gd[open]')) return; // another one still open
+  if (document.querySelector('dialog.gd[open], dialog.cv[open]')) return; // another one still open
   document.documentElement.classList.remove('modal-open');
+  trackKeyboard(false);
   gamesCtx.smoothScroll?.start();
+}
+// On phones and tablets the on-screen keyboard shrinks the *visual*
+// viewport but not the layout one, so a window sized to 100dvh ends up
+// under the keyboard. While a window is open, its size and position
+// follow the visual viewport (--vvh / --vvt, used by html.vv rules in
+// games.css and certs.css), and a focused field is scrolled into view.
+const vv = window.visualViewport;
+const coarse = matchMedia('(hover: none), (pointer: coarse)');
+function syncViewport() {
+  const r = document.documentElement.style;
+  r.setProperty('--vvh', `${Math.round(vv.height)}px`);
+  r.setProperty('--vvt', `${Math.round(vv.offsetTop)}px`);
+  const f = document.activeElement;
+  if (f?.matches?.('dialog[open] input, dialog[open] textarea')) f.scrollIntoView({ block: 'nearest' });
+}
+function onFieldFocus(e) {
+  if (e.target.matches?.('dialog[open] input, dialog[open] textarea')) {
+    setTimeout(() => e.target.scrollIntoView({ block: 'nearest' }), 300); // after the keyboard is up
+  }
+}
+function trackKeyboard(on) {
+  if (!vv || !coarse.matches) return;
+  const html = document.documentElement;
+  if (on) {
+    html.classList.add('vv');
+    syncViewport();
+    vv.addEventListener('resize', syncViewport);
+    vv.addEventListener('scroll', syncViewport);
+    document.addEventListener('focusin', onFieldFocus);
+  } else {
+    html.classList.remove('vv');
+    vv.removeEventListener('resize', syncViewport);
+    vv.removeEventListener('scroll', syncViewport);
+    document.removeEventListener('focusin', onFieldFocus);
+  }
 }
 const seeProject = (slug) => () => revealProject(document.getElementById(`project-${slug}`), gamesCtx.goTo);
 const GAMES = {
@@ -205,9 +248,11 @@ const GAMES = {
     reducedMotion, onWin: () => achieve('bridge'), onSeeDomain: seeProject('domain')
   }))
 };
-/** Open one of the games by id ('flip' | 'agent' | 'bridge'). */
-function openGame(id) {
-  if (!GAMES[id]) return;
+/** Open one of the games by id ('flip' | 'agent' | 'bridge'). The
+ *  button that asked (if any) shows a loading state until it's open. */
+function openGame(id, trigger) {
+  if (!GAMES[id]) return Promise.resolve();
+  trigger?.setAttribute('aria-busy', 'true');
   games[id] ??= GAMES[id]().then((g) => {
     Object.assign(g, {
       onOpen: lockPage,
@@ -216,11 +261,11 @@ function openGame(id) {
     });
     return g;
   });
-  games[id].then((g) => g.open()).catch((err) => {
+  return games[id].then((g) => g.open()).catch((err) => {
     delete games[id];
     console.error('Game failed to load:', err);
     toast('That game didn’t load — check your connection and try again.');
-  });
+  }).finally(() => trigger?.removeAttribute('aria-busy'));
 }
 
 /** Trophy counter in the nav — created at boot (behind the intro) from
@@ -325,8 +370,8 @@ function renderProjects() {
                 : thumbnail(p);
               const href = p.links.live || p.links.github;
               return href
-                ? `<a class="project__media" href="${href}" target="_blank" rel="noopener noreferrer" data-hover data-cursor-label="View" data-name="${p.name}" aria-label="Open ${p.name}">${media}</a>`
-                : `<div class="project__media" data-name="${p.name}">${media}</div>`;
+                ? `<a class="project__media is-skel" href="${href}" target="_blank" rel="noopener noreferrer" data-hover data-cursor-label="View" data-name="${p.name}" aria-label="Open ${p.name}">${media}</a>`
+                : `<div class="project__media is-skel" data-name="${p.name}">${media}</div>`;
             })()}
           </div>
         </li>`;
@@ -340,7 +385,7 @@ function renderProjects() {
     if (toggle) setProjectOpen(toggle.closest('.project'));
 
     const game = e.target.closest('[data-game]');
-    if (game) openGame(game.dataset.game);
+    if (game) openGame(game.dataset.game, game);
 
     const share = e.target.closest('[data-share]');
     if (share) {
@@ -354,6 +399,7 @@ function renderProjects() {
     }
   });
 
+  markLoaded(list);
   renderWorkFilters(list);
 }
 
@@ -586,17 +632,28 @@ function createMarqueeVelocity(smoothScroll) {
   let direction = 1;
   let rate = 1;
   let skew = 0;
+  let shownRate = 1;
+  let shownSkew = '0.00';
   return () => {
     anim ??= track.getAnimations()[0];
     if (!anim) return; // reduced motion → no CSS animation to drive
-    const v = smoothScroll ? smoothScroll.lenis.velocity : scrollY - lastY;
-    lastY = scrollY;
+    let v;
+    if (smoothScroll) v = smoothScroll.lenis.velocity;
+    else { v = scrollY - lastY; lastY = scrollY; }
     if (Math.abs(v) > 0.5) direction = Math.sign(v);
     const targetRate = direction * (1 + Math.min(Math.abs(v) / 10, 4));
+    const targetSkew = Math.max(-8, Math.min(8, v * 0.25));
+    // Ease toward the targets, then snap: an eased value never quite
+    // arrives, and writing it every frame would restyle the marquee
+    // ~60×/s even while the page is still. Write only real changes.
     rate += (targetRate - rate) * 0.08;
-    skew += (Math.max(-8, Math.min(8, v * 0.25)) - skew) * 0.12;
-    anim.playbackRate = rate;
-    track.style.setProperty('--marquee-skew', `${skew.toFixed(2)}deg`);
+    if (Math.abs(targetRate - rate) < 0.005) rate = targetRate;
+    skew += (targetSkew - skew) * 0.12;
+    if (Math.abs(targetSkew - skew) < 0.01) skew = targetSkew;
+    const r = Math.round(rate * 100) / 100;
+    if (r !== shownRate) anim.playbackRate = shownRate = r;
+    const k = skew.toFixed(2);
+    if (k !== shownSkew) track.style.setProperty('--marquee-skew', `${(shownSkew = k)}deg`);
   };
 }
 
@@ -833,7 +890,8 @@ function initContactForm() {
 
     const data = Object.fromEntries(new FormData(form).entries());
 
-    // Honeypot filled → it's a bot; pretend everything went fine
+    // Honeypot filled → it's a bot; pretend everything went fine. (Its
+    // WebMCP description tells browser agents to leave it empty.)
     if (data.website) {
       form.reset();
       return;
@@ -900,32 +958,255 @@ function initPrefillCTAs(goTo) {
 }
 
 // ---------------------------------------------------------------------
-// Render the Stack section. Chips render immediately (name + an empty
-// icon slot) so reveals and layout are stable; the ~15 KB of brand
-// icon paths load in their own chunk and fade in when they arrive.
+// Render the Stack section as a periodic table: every tool is a tile
+// wired to the projects on this page that really use it (read from
+// their `tech` lists and links, never invented). Hover / focus previews
+// a tool in the inspector, click pins it; tools that shipped together
+// light up. Brand icons (~15 KB) load in their own chunk near the
+// section and fade in; the styles are lazy too (styles/stack.css).
 // ---------------------------------------------------------------------
+const normTool = (s) => s.toLowerCase().replace(/[^a-z0-9+#]/g, '');
+
+function stackUsage() {
+  const tools = [];
+  stack.forEach((pillar, pi) => pillar.items.forEach((item, ii) => {
+    const names = [item.name, ...(item.match ?? [])].map(normTool);
+    const key = normTool(item.name);
+    const uses = projects.filter((p) => {
+      if (key === 'vercel') return /vercel\.app/.test(p.links?.live ?? '');
+      if (key === 'git' || key === 'github') return Boolean(p.links?.github);
+      return (p.tech ?? []).some((t) => names.includes(normTool(t)));
+    });
+    tools.push({
+      ...item, key: `${pi}-${ii}`, pillar: pi,
+      code: `${String(pi + 1).padStart(2, '0')}.${String(ii + 1).padStart(2, '0')}`,
+      uses, site: Boolean(item.site),
+      // Read from links rather than a tech list: true of every repo, so
+      // they rank last (they'd otherwise top every "most used" / pairing).
+      hosting: ['vercel', 'git', 'github'].includes(key)
+    });
+  }));
+  // Tools are "paired" when they shipped in the same project.
+  tools.forEach((t) => {
+    t.pairs = tools
+      .filter((o) => o !== t)
+      .map((o) => ({ o, n: o.uses.filter((p) => t.uses.includes(p)).length }))
+      .filter((x) => x.n)
+      .sort((a, b) => a.o.hosting - b.o.hosting || b.n - a.n || b.o.uses.length - a.o.uses.length)
+      .map((x) => x.o);
+  });
+  return tools;
+}
+
 function renderStack() {
   const list = document.querySelector('[data-stack-list]');
   if (!list) return;
-  list.innerHTML = stack
-    .map((pillar, i) => `
-      <li class="pillar" data-reveal>
-        <span class="pillar__index mono">${String(i + 1).padStart(2, '0')}</span>
-        <div class="pillar__head">
-          <h3 class="pillar__title">${pillar.title}</h3>
-          <p class="pillar__note mono">${pillar.note} · ${pillar.items.length}</p>
+  const tools = stackUsage();
+  const byKey = new Map(tools.map((t) => [t.key, t]));
+  const shipped = tools.filter((t) => t.uses.length);
+  const top = tools.filter((t) => !t.hosting).sort((a, b) => b.uses.length - a.uses.length)[0];
+  const usedOnPage = projects.filter((p) => tools.some((t) => t.uses.includes(p))).length;
+
+  const dots = (t) =>
+    t.uses.map(() => '<i></i>').join('') + (t.site ? '<i class="is-site"></i>' : '');
+  const usesLabel = (t) => {
+    const n = t.uses.length;
+    const parts = [];
+    if (n) parts.push(`${n} project${n > 1 ? 's' : ''}`);
+    if (t.site) parts.push('this site');
+    return parts.length ? `shipped in ${parts.join(' and ')}` : 'not in a project here yet';
+  };
+  const iconSlot = (t, cls) =>
+    `<span class="${cls}${t.icon ? ' is-skel' : ''}" ${t.icon ? `data-icon="${t.icon}"` : ''} aria-hidden="true">${
+      t.mono ? `<span class="tile__mono">${t.mono}</span>` : ''
+    }</span>`;
+
+  list.innerHTML = `
+    <div class="stack__table">
+      ${stack.map((pillar, pi) => `
+        <section class="pillar" data-reveal aria-labelledby="pillar-${pi}">
+          <header class="pillar__head">
+            <span class="pillar__index mono">${String(pi + 1).padStart(2, '0')}</span>
+            <h3 class="pillar__title" id="pillar-${pi}">${pillar.title}</h3>
+            <p class="pillar__note">${pillar.note}</p>
+          </header>
+          <ul class="tiles" role="list">
+            ${tools.filter((t) => t.pillar === pi).map((t) => `
+              <li>
+                <button type="button" class="tile${t.uses.length || t.site ? '' : ' is-quiet'}" data-tool="${t.key}" aria-pressed="false">
+                  <span class="tile__code mono" aria-hidden="true">${t.code}</span>
+                  <span class="tile__dots" aria-hidden="true">${dots(t)}</span>
+                  ${iconSlot(t, 'tile__icon')}
+                  <span class="tile__name">${t.name}</span>
+                  <span class="sr-only">, ${usesLabel(t)}</span>
+                </button>
+              </li>`).join('')}
+          </ul>
+        </section>`).join('')}
+    </div>
+    <aside class="inspector" data-reveal aria-label="Stack inspector">
+      <div class="inspector__body" data-inspector></div>
+    </aside>
+    <p class="sr-only" role="status" data-stack-status></p>`;
+
+  const table = list.querySelector('.stack__table');
+  const aside = list.querySelector('.inspector');
+  const body = list.querySelector('[data-inspector]');
+  const status = list.querySelector('[data-stack-status]');
+  const wide = matchMedia('(min-width: 1024px)');
+  let pinned = null;
+  let shown;
+
+  const summary = () => `
+    <p class="inspector__eyebrow mono">Inspector</p>
+    <p class="inspector__lede"><strong>${shipped.length}</strong> of ${tools.length} tools shipped in the ${usedOnPage} projects on this page.</p>
+    <dl class="inspector__stats">
+      <div><dt class="mono">Most used</dt><dd>${top.name} <span class="mono">×${top.uses.length}</span></dd></div>
+      <div><dt class="mono">Built this site</dt><dd>${tools.filter((t) => t.site).length} tools</dd></div>
+    </dl>
+    <p class="inspector__legend mono"><span><i></i> project</span><span><i class="is-site"></i> this site</span></p>
+    <p class="inspector__hint">${coarse.matches ? 'Tap' : 'Hover or pick'} a tool to see where it shipped.</p>`;
+
+  const detail = (t) => {
+    const icon = list.querySelector(`[data-tool="${t.key}"] .tile__icon`);
+    const pairs = t.pairs.slice(0, 6);
+    return `
+      <div class="inspector__head">
+        <span class="inspector__icon" aria-hidden="true">${icon?.innerHTML ?? ''}</span>
+        <div>
+          <p class="inspector__eyebrow mono">${t.code} · ${stack[t.pillar].title}</p>
+          <h3 class="inspector__name">${t.name}</h3>
         </div>
-        <ul class="pillar__items">
-          ${pillar.items.map((item) => `
-            <li class="chip">
-              <span class="chip__icon" ${item.icon ? `data-icon="${item.icon}"` : ''} aria-hidden="true">${
-                item.mono ? `<span class="chip__mono">${item.mono}</span>` : ''
-              }</span>
-              <span class="chip__name">${item.name}</span>
-            </li>`).join('')}
-        </ul>
-      </li>`)
-    .join('');
+        ${pinned === t ? '<button type="button" class="inspector__clear" data-stack-clear aria-label="Clear selection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>' : ''}
+      </div>
+      <p class="inspector__count">${t.uses.length || t.site
+        ? `Shipped in <strong>${t.uses.length}</strong> project${t.uses.length === 1 ? '' : 's'}${t.site ? ' and this site' : ''}.`
+        : 'Not in a project on this page yet.'}</p>
+      ${t.uses.length ? `
+        <ul class="inspector__uses" role="list">
+          ${t.uses.map((p) => `
+            <li><a class="inspector__use" href="#project-${slugOf(p)}" data-stack-project="${slugOf(p)}">
+              <span>${p.name}</span><span class="mono">${p.year} →</span>
+            </a></li>`).join('')}
+        </ul>` : ''}
+      ${pairs.length ? `
+        <p class="inspector__label mono">Shipped alongside</p>
+        <ul class="inspector__pairs" role="list">
+          ${pairs.map((o) => `<li><button type="button" class="inspector__pair" data-pick="${o.key}">${o.name}</button></li>`).join('')}
+        </ul>` : ''}`;
+  };
+
+  // On narrow screens the inspector follows the pinned tool's group so
+  // it opens right under the finger; on desktop it is a sticky column.
+  const place = () => {
+    const home = !wide.matches && pinned
+      ? list.querySelector(`[data-tool="${pinned.key}"]`).closest('.pillar')
+      : null;
+    if (home && aside.parentElement !== home) home.append(aside);
+    else if (!home && aside.parentElement !== list) list.insertBefore(aside, status);
+  };
+
+  const show = (t) => {
+    if (t === shown) return;
+    shown = t;
+    body.innerHTML = t ? detail(t) : summary();
+    const linked = new Set(t ? t.pairs : []);
+    list.classList.toggle('has-active', Boolean(t));
+    // Only take the wheel from the page when the panel itself scrolls
+    aside.toggleAttribute('data-lenis-prevent', wide.matches && aside.scrollHeight > aside.clientHeight + 1);
+    list.querySelectorAll('.tile').forEach((el) => {
+      const o = byKey.get(el.dataset.tool);
+      el.classList.toggle('is-active', o === t);
+      el.classList.toggle('is-linked', linked.has(o));
+    });
+  };
+
+  // `anchor` is the tile that was tapped: moving the inspector changes the
+  // height above it, so the page is nudged to keep it under the finger
+  // (done by hand because Safari has no scroll anchoring).
+  const pin = (t, anchor) => {
+    const root = document.documentElement;
+    const anchorTop = anchor?.getBoundingClientRect().top;
+    root.style.overflowAnchor = 'none';
+    pinned = t;
+    list.querySelectorAll('.tile').forEach((el) =>
+      el.setAttribute('aria-pressed', String(byKey.get(el.dataset.tool) === t)));
+    shown = undefined;
+    show(t);
+    const before = aside.parentElement;
+    place();
+    if (anchor) {
+      const shift = anchor.getBoundingClientRect().top - anchorTop;
+      if (Math.abs(shift) > 1) window.scrollBy({ top: shift, behavior: 'instant' });
+    }
+    requestAnimationFrame(() => { root.style.overflowAnchor = ''; });
+    if (aside.parentElement !== before) requestAnimationFrame(() => ScrollTrigger.refresh());
+    // Narrow screens: the inspector opened under this group — make sure
+    // the tap visibly did something by bringing it into view
+    if (t && !wide.matches) {
+      requestAnimationFrame(() => aside.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' }));
+    }
+    status.textContent = t ? `${t.name}: ${usesLabel(t)}.` : 'Selection cleared.';
+  };
+
+  show(null);
+  wide.addEventListener('change', () => {
+    place();
+    requestAnimationFrame(() => ScrollTrigger.refresh());
+  });
+
+  list.addEventListener('click', (e) => {
+    const tile = e.target.closest('[data-tool]');
+    if (tile) {
+      const t = byKey.get(tile.dataset.tool);
+      pin(pinned === t ? null : t, tile);
+      return;
+    }
+    const pick = e.target.closest('[data-pick]');
+    if (pick) {
+      const t = byKey.get(pick.dataset.pick);
+      pin(t);
+      // Keep keyboard users in the inspector, now showing the new tool.
+      body.querySelector('[data-stack-clear], .inspector__use, .inspector__pair')?.focus({ preventScroll: true });
+      return;
+    }
+    if (e.target.closest('[data-stack-clear]')) {
+      const tileEl = list.querySelector(`[data-tool="${pinned?.key}"]`);
+      pin(null, tileEl);
+      tileEl?.focus({ preventScroll: true });
+      return;
+    }
+    const proj = e.target.closest('[data-stack-project]');
+    if (proj && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button)) {
+      e.preventDefault();
+      revealProject(document.getElementById(`project-${proj.dataset.stackProject}`), gamesCtx.goTo);
+    }
+  });
+  list.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && pinned) {
+      const tileEl = list.querySelector(`[data-tool="${pinned.key}"]`);
+      pin(null, tileEl);
+      tileEl?.focus({ preventScroll: true });
+    }
+  });
+
+  // Previews: hover on real pointers, focus for keyboards. Leaving the
+  // table falls back to whatever is pinned (or the summary).
+  table.addEventListener('pointerover', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const tile = e.target.closest('[data-tool]');
+    if (tile) show(byKey.get(tile.dataset.tool));
+  });
+  table.addEventListener('pointerleave', (e) => {
+    if (e.pointerType === 'mouse') show(pinned);
+  });
+  table.addEventListener('focusin', (e) => {
+    const tile = e.target.closest('[data-tool]');
+    if (tile && wide.matches && tile.matches(':focus-visible')) show(byKey.get(tile.dataset.tool));
+  });
+  table.addEventListener('focusout', (e) => {
+    if (!table.contains(e.relatedTarget)) show(pinned);
+  });
 
   // Brand icons aren't needed until the section is close — fetch them
   // then (or when the browser is idle) rather than during first load.
@@ -934,12 +1215,14 @@ function renderStack() {
     .then(({ icons }) => {
       list.querySelectorAll('[data-icon]').forEach((slot) => {
         const d = icons[slot.dataset.icon];
+        slot.classList.remove('is-skel');
         if (!d) return;
         slot.innerHTML = `<svg viewBox="0 0 24 24" focusable="false"><path d="${d}"/></svg>`;
         slot.classList.add('is-loaded');
       });
+      if (shown) { const t = shown; shown = undefined; show(t); }
     })
-    .catch(() => { /* names alone still read fine */ });
+    .catch(() => list.querySelectorAll('.is-skel').forEach((s) => s.classList.remove('is-skel')));
 }
 
 // ---------------------------------------------------------------------
@@ -1019,20 +1302,123 @@ function renderProfile() {
     )
     .join('');
 
-  // Cards with a `url` are links that open the certificate itself
-  document.querySelector('[data-certs-list]').innerHTML = certifications
-    .map((c) => {
-      const inner = `
-        <span class="cert__issuer mono">${c.issuer}</span>
-        <h3 class="cert__name">${c.name}</h3>
-        <span class="cert__period mono">${c.period}</span>
+  renderCerts();
+}
+
+/** Skeletons: image frames shimmer (main.css .is-skel) until their
+ *  image or video has loaded — or failed, when a fallback takes over. */
+function markLoaded(root) {
+  root.querySelectorAll('.is-skel').forEach((box) => {
+    const media = box.querySelector('img, video');
+    const done = () => box.classList.remove('is-skel');
+    if (!media) return done();
+    if (media.tagName === 'VIDEO') {
+      if (media.readyState >= 2) return done();
+      media.addEventListener('loadeddata', done, { once: true });
+    } else {
+      if (media.complete && media.naturalWidth) return done();
+      media.addEventListener('load', done, { once: true });
+    }
+    media.addEventListener('error', done, { once: true });
+  });
+}
+
+/** Certifications as a trophy shelf: a headline card for the biggest
+ *  win, then competitions, then recognition & training. Previews open in
+ *  an in-page viewer (modules/CertViewer.js, loaded on first click);
+ *  styles live in styles/certs.css and load as the section approaches. */
+function renderCerts() {
+  const root = document.querySelector('[data-certs-list]');
+  if (!root) return;
+  const viewable = certifications.filter((c) => c.thumb);
+  const pic = (base, widths, sizes, w, h) => {
+    const set = (ext) => widths.map((x) => `${base}-${x}.${ext} ${x}w`).join(', ');
+    return `<picture><source type="image/avif" srcset="${set('avif')}" sizes="${sizes}" /><source type="image/webp" srcset="${set('webp')}" sizes="${sizes}" /><img src="${base}-${widths[0]}.webp" alt="" width="${w}" height="${h}" loading="lazy" decoding="async" /></picture>`;
+  };
+  const project = (c) => (c.project
+    ? `<a class="cert__link mono" href="#project-${c.project}" data-cert-project="${c.project}"><span class="cert__xl">See the&nbsp;</span>project →</a>` : '');
+  const view = (c) => (c.thumb
+    ? `<a class="cert__link mono" href="${c.url}" target="_blank" rel="noopener noreferrer" data-cert-view="${viewable.indexOf(c)}" aria-haspopup="dialog">View<span class="cert__xl">&nbsp;certificate</span></a>`
+    : `<a class="cert__link mono" href="${c.url}" target="_blank" rel="noopener noreferrer">View<span class="cert__xl">&nbsp;certificate</span><span aria-hidden="true">&nbsp;↗</span></a>`);
+  const card = (c) => `
+    <li class="cert" data-reveal>
+      <a class="cert__thumb is-skel" href="${c.url}" target="_blank" rel="noopener noreferrer" data-cert-view="${viewable.indexOf(c)}" tabindex="-1" aria-hidden="true" data-cursor-label="View">
+        ${pic(`/assets/certs/thumbs/${c.thumb}`, [640, 1200], '(max-width: 760px) 92vw, 26rem', 640, 452)}
+        <span class="cert__rank mono">${c.rank}</span>
+      </a>
+      <div class="cert__body">
+        <span class="cert__place mono">${c.rank}</span>
+        <span class="cert__issuer mono">${c.issuer} · ${c.period}</span>
+        <h4 class="cert__name">${c.name}</h4>
         <p class="cert__desc">${c.desc}</p>
-        ${c.url ? '<span class="cert__view mono">View certificate ↗</span>' : ''}`;
-      return c.url
-        ? `<li data-reveal><a class="cert" href="${c.url}" target="_blank" rel="noopener noreferrer" data-cursor-label="Open" aria-label="View certificate: ${c.name}">${inner}</a></li>`
-        : `<li class="cert" data-reveal>${inner}</li>`;
-    })
-    .join('');
+        <div class="cert__links">${view(c)}${project(c)}</div>
+      </div>
+    </li>`;
+  const top = certifications.find((c) => c.featured);
+  const awards = certifications.filter((c) => c.kind === 'award' && !c.featured);
+  const others = certifications.filter((c) => c.kind !== 'award');
+  const [, num = top?.rank, suffix = ''] = /^(\d+)(\D*)$/.exec(top?.rank ?? '') ?? [];
+  const placings = certifications.filter((c) => c.kind === 'award').length;
+  root.innerHTML = `
+    <div class="certs__intro" data-reveal>
+      <p class="certs__lede">Wins, recognition and a few late nights. Open any certificate to see the real thing.</p>
+      <dl class="certs__stats">
+        <div><dt class="mono">competition placings</dt><dd>${placings}</dd></div>
+        ${top?.field ? `<div><dt class="mono">people in the biggest field I won</dt><dd>${top.field}</dd></div>` : ''}
+        <div><dt class="mono">certificates</dt><dd>${certifications.length}</dd></div>
+      </dl>
+    </div>
+    ${top ? `
+    <article class="cert-hero" aria-labelledby="cert-hero-title" data-reveal>
+      <div class="cert-hero__rank">
+        <span class="cert-hero__num" aria-hidden="true">${num}<sup>${suffix}</sup></span>
+        ${top.field ? `<span class="cert-hero__of mono">of ${top.field} participants</span>` : ''}
+      </div>
+      <div class="cert-hero__body">
+        <span class="cert__issuer mono">Biggest win · ${top.issuer} · ${top.period}</span>
+        <h3 class="cert-hero__name" id="cert-hero-title">${top.name}</h3>
+        <p class="cert__desc">${top.desc}</p>
+        <div class="cert__links">${view(top)}${project(top)}</div>
+      </div>
+      ${top.project ? `
+      <a class="cert-hero__media is-skel" href="#project-${top.project}" data-cert-project="${top.project}" tabindex="-1" aria-hidden="true" data-cursor-label="Open">
+        ${pic(`/assets/projects/${top.project}`, [480, 800, 1200], '(max-width: 1024px) 92vw, 26rem', 800, 600)}
+        <span class="cert-hero__cap mono">The build →</span>
+      </a>` : ''}
+    </article>` : ''}
+    ${awards.length ? `
+    <div class="certs__group">
+      <h3 class="certs__label mono">Competitions</h3>
+      <ul class="certs__grid">${awards.map(card).join('')}</ul>
+    </div>` : ''}
+    ${others.length ? `
+    <div class="certs__group">
+      <h3 class="certs__label mono">Recognition &amp; training</h3>
+      <ul class="certs__grid">${others.map(card).join('')}</ul>
+    </div>` : ''}`;
+  markLoaded(root);
+
+  let viewer = null;
+  root.addEventListener('click', (e) => {
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t || e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return; // new-tab clicks open the file
+    const proj = t.closest('[data-cert-project]');
+    if (proj) {
+      e.preventDefault();
+      revealProject(document.getElementById(`project-${proj.dataset.certProject}`), gamesCtx.goTo);
+      return;
+    }
+    const v = t.closest('[data-cert-view]');
+    if (!v || v.dataset.certView === '-1') return;
+    e.preventDefault();
+    const opener = v.closest('.cert, .cert-hero')?.querySelector('a.cert__link[data-cert-view]') || v;
+    opener.setAttribute('aria-busy', 'true'); // first open fetches the viewer
+    (viewer ??= import('./modules/CertViewer.js').then(({ CertViewer }) =>
+      new CertViewer(viewable, { onOpen: lockPage, onClose: unlockPage })))
+      .then((cv) => cv.open(Number(v.dataset.certView), opener))
+      .catch(() => window.open(v.href, '_blank', 'noopener'))
+      .finally(() => opener.removeAttribute('aria-busy'));
+  });
 }
 
 // If a placeholder image 404s and WebGL isn't handling thumbnails,
@@ -1101,6 +1487,20 @@ async function boot() {
   const journey = document.querySelector('#journey');
   if (journey) {
     whenNear(journey, '200% 0px').then(() => import('./styles/journey.css')).catch(() => {});
+  }
+  const stackEl = document.querySelector('#stack');
+  if (stackEl) {
+    whenNear(stackEl, '200% 0px')
+      .then(() => import('./styles/stack.css'))
+      .then(() => requestAnimationFrame(() => ScrollTrigger.refresh()))
+      .catch(() => {});
+  }
+  const certs = document.querySelector('#certifications');
+  if (certs) {
+    whenNear(certs, '200% 0px')
+      .then(() => import('./styles/certs.css'))
+      .then(() => requestAnimationFrame(() => ScrollTrigger.refresh())) // the shelf changed height
+      .catch(() => {});
   }
   const note = document.querySelector('.contact__note');
   if (note) {
@@ -1195,6 +1595,20 @@ async function boot() {
   new Menu(smoothScroll);
   const goTo = (el) => el && nav.goTo(el);
   gamesCtx = { goTo, smoothScroll };
+
+  // Browser AI agents (WebMCP): structured tools for reading and showing
+  // the portfolio. Only fetched where the browser supports it.
+  if ('modelContext' in document || 'modelContext' in navigator) {
+    import('./modules/agentTools.js')
+      .then(({ registerAgentTools }) => registerAgentTools({
+        projects, stack, stackUsage, slugOf, goTo, openGame,
+        revealProject: (row) => revealProject(row, goTo),
+        profile: { experience, education, certifications, languages, now },
+        email: CONTACT_EMAIL,
+        site: 'https://shreyas-portfolio-virid.vercel.app/'
+      }))
+      .catch(() => {});
+  }
 
   // Phones: a bottom navigation pill, loaded only where it's used
   const narrow = window.matchMedia('(max-width: 760px)');
@@ -1382,7 +1796,7 @@ function setupHologram(onReady) {
   const wide = window.matchMedia('(min-width: 1100px)');
   let started = false;
   const start = () => {
-    if (started || !wide.matches) return;
+    if (started || !wide.matches || liteDevice) return;
     started = true;
     whenNear(root, '50% 0px', { idleFallback: false })
       .then(() => import('./gl/Hologram.js'))

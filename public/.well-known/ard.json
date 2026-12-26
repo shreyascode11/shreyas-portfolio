@@ -1,0 +1,26 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "Shreyas — portfolio"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:shreyas-portfolio-virid.vercel.app:shreyas-portfolio:skill",
+      "displayName": "Shreyas — portfolio skill",
+      "type": "application/agent-skills+md",
+      "url": "https://shreyas-portfolio-virid.vercel.app/skills/shreyas-portfolio/SKILL.md",
+      "description": "Answers questions about Shreyas, a full-stack AI developer at SRM Institute of Science and Technology, Chennai: projects, skills, experience, awards and contact.",
+      "tags": [
+        "portfolio",
+        "profile",
+        "projects"
+      ],
+      "representativeQueries": [
+        "who is Shreyas from SRM",
+        "what projects has Shreyas built",
+        "which hackathons has Shreyas won",
+        "how do I contact Shreyas about an internship"
+      ]
+    }
+  ]
+}

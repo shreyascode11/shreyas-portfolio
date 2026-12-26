@@ -42,6 +42,9 @@ This is the personal portfolio of **Shreyas** — a full-stack AI developer. The
   - **Break the Agent** (from Aegis): five rule-based guard bots, each hiding a password, beaten with real prompt-injection moves — direct ask, indirect extraction, role-play, instruction override, filter evasion. Tracks messages and time per level, lets you replay any level and copy your result.
   - **Bridge for Pip** (from Domain): write real CSS until the bridge holds. Declarations from a short allow-list are applied to a real element, the browser lays it out and it's measured with `getBoundingClientRect` — nothing is simulated — then Pip walks across or falls in.
 - **Achievements** — twelve badges for exploring the site and finishing the games, counted by a trophy in the nav. Everything is stored in `localStorage`; nothing leaves the browser.
+- **A stack that shows its work** — the tech stack is a periodic table where each tool is linked to the projects that really use it (worked out from the project data). Hover, focus or tap a tool to see where it shipped and what it shipped with.
+- **Certificate shelf** — the biggest win up front, then competitions and training, with an in-page viewer (arrow keys, swipe, any screen size).
+- **Readable by AI agents** — the build writes [`llms.txt`](https://shreyas-portfolio-virid.vercel.app/llms.txt), `llms-full.txt`, an agent skill and a script-free [`/profile/`](https://shreyas-portfolio-virid.vercel.app/profile/) page from the same data as the site, and browsers with WebMCP get tools for reading and navigating the portfolio. Lighthouse 13 Agentic Browsing: 100.
 - **Data-driven content** — projects, experience, education, certifications, languages and the tech stack are plain JavaScript modules; layout, reveal animations and WebGL all derive from them.
 
 ## Tech Stack
@@ -74,6 +77,7 @@ src/
 ├── modules/                Preloader · SmoothScroll · Cursor · Theme ·
 │                           Menu · Nav (scrollspy) · PageTransition · Reveal ·
 │                           CommandPalette (⌘K) · TextScramble · Toast ·
+│                           CertViewer · agentTools (WebMCP) ·
 │                           Companion (Pip, the doodle)
 ├── games/                  hub.js (achievements + side quests) · flip.js ·
 │                           break-agent.js · bridge.js · games.css — all on demand
@@ -81,7 +85,9 @@ src/
 │                           icons.js — Simple Icons paths, lazy-loaded
 │                           headMesh.js — hologram head geometry, lazy-loaded
 └── styles/                 tokens.css (design system) · main.css ·
-                            companion.css · hologram.css (load with their modules)
+                            companion.css · hologram.css · stack.css ·
+                            certs.css (load on demand)
+scripts/agent-files.js      llms.txt, agent skill and /profile/, generated from data/
 contact-backend/            Code.gs — the contact form's Google Apps Script
                             (Sheet log, email, auto-reply) + setup guide
 ```
@@ -94,6 +100,8 @@ Notable engineering details:
 - **No long tasks at reveal time.** Split-text and scroll-reveal setup runs immediately only for what's on screen; everything below the fold is prepared in small idle-time batches, nearest first.
 - **Responsive, modern images** — thumbnails ship as AVIF → WebP → JPEG at 480/800/1200w (≈10–40 KB instead of 120–200 KB); brand icons load only as the Stack section approaches.
 - **GL scenes render only while visible.** IntersectionObservers gate the hero, thumbnail, work-orbit and hologram scenes; the marquee pauses offscreen.
+- **Light on weak devices** — with Data Saver, a 2G link or ≤2 GB of memory (where the browser reports it), a static gradient replaces the 3D scenes and Three.js is never downloaded.
+- **Loading states** — images and icons shimmer until they arrive; game and certificate buttons show progress. Dialogs follow the visual viewport, so the on-screen keyboard doesn't cover them.
 - **Split-text animations are screen-reader safe** — the real text remains in the accessibility tree while the animated per-character copy is `aria-hidden`.
 - **Graceful degradation at every layer**: no WebGL → static gradient; lost GPU context → fallback swap; blocked `localStorage` → ignored; `prefers-reduced-motion` → native scroll, no animation, static hero.
 

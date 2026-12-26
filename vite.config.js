@@ -1,4 +1,37 @@
 import { defineConfig } from 'vite';
+import { agentFileMap } from './scripts/agent-files.js';
+
+// llms.txt, llms-full.txt, an agent skill and a script-free /profile/
+// page, written from the same data the site renders (see
+// scripts/agent-files.js). Built into dist/, and served live in dev.
+function agentFiles() {
+  const files = async () => {
+    const stamp = `?t=${Date.now()}`; // fresh each time: data edits show up
+    const load = (f) => import(new URL(`./src/data/${f}.js${stamp}`, import.meta.url).href);
+    const [{ projects }, profile, { stack }] = await Promise.all([load('projects'), load('profile'), load('stack')]);
+    return agentFileMap({ projects, stack, ...profile });
+  };
+  return {
+    name: 'agent-files',
+    async generateBundle() {
+      for (const [fileName, { source }] of Object.entries(await files())) {
+        this.emitFile({ type: 'asset', fileName, source });
+      }
+    },
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const path = req.url.split('?')[0].slice(1).replace(/^profile\/?$/, 'profile/index.html');
+        if (!/^(llms(-full)?\.txt|skills\/|profile\/)/.test(path)) return next();
+        try {
+          const file = (await files())[path];
+          if (!file) return next();
+          res.setHeader('Content-Type', file.type);
+          res.end(file.source);
+        } catch (err) { next(err); }
+      });
+    }
+  };
+}
 
 // Inline the stylesheet (one file, ~8 KB gz) into index.html at build
 // time. A <link> is render-blocking: first paint would wait an extra
@@ -69,7 +102,10 @@ function paintFirst() {
 // is required. Add `base: '/repo-name/'` if deploying to GitHub Pages
 // under a sub-path (and update the inline-css href match).
 export default defineConfig({
-  plugins: [inlineCss(), paintFirst()],
+  // Missing files are a real 404 locally too, as on Vercel (the default
+  // answers every unknown URL with index.html)
+  appType: 'mpa',
+  plugins: [inlineCss(), paintFirst(), agentFiles()],
   build: {
     target: 'es2020',
     sourcemap: false,

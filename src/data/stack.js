@@ -3,6 +3,11 @@
 // `icon` is a key in ./icons.js (Simple Icons slug). Items without a
 // brand logo (concepts like RAG, or tools Simple Icons doesn't carry)
 // set `mono` instead: a short monogram drawn in the icon slot.
+//
+// Where each tool shipped is worked out from the projects' `tech` lists
+// (by name, or the names in `match`), plus `site: true` for tools this
+// portfolio itself is built with. Vercel is read from projects' live
+// links and Git / GitHub from their repo links.
 // =====================================================================
 export const stack = [
   {
@@ -39,10 +44,10 @@ export const stack = [
     items: [
       { name: "React", icon: "react" },
       { name: "Next.js", icon: "nextdotjs" },
-      { name: "Three.js / WebGL", icon: "threedotjs" },
+      { name: "Three.js / WebGL", icon: "threedotjs", match: ["Three.js"], site: true },
       { name: "React Three Fiber", mono: "R3F" },
-      { name: "GSAP", icon: "gsap" },
-      { name: "Vite", icon: "vite" },
+      { name: "GSAP", icon: "gsap", site: true },
+      { name: "Vite", icon: "vite", site: true },
       { name: "Tailwind CSS", icon: "tailwindcss" }
     ]
   },
@@ -53,15 +58,15 @@ export const stack = [
       { name: "PostgreSQL", icon: "postgresql" },
       { name: "Redis", icon: "redis" },
       { name: "AWS", icon: "amazonwebservices" },
-      { name: "Vercel", icon: "vercel" },
+      { name: "Vercel", icon: "vercel", site: true },
       { name: "Render", icon: "render" },
       { name: "Railway", icon: "railway" },
       { name: "Docker", icon: "docker" },
       { name: "GitHub Actions", icon: "githubactions" },
       { name: "n8n", icon: "n8n" },
       { name: "Postman", icon: "postman" },
-      { name: "Git", icon: "git" },
-      { name: "GitHub", icon: "github" }
+      { name: "Git", icon: "git", site: true },
+      { name: "GitHub", icon: "github", site: true }
     ]
   }
 ];

@@ -803,6 +803,24 @@ html.menu-open { overflow: hidden; }
   background: var(--surface);
 }
 .project__media picture { display: block; width: 100%; height: 100%; }
+/* Skeleton: image frames shimmer until their media arrives (.is-skel is
+   removed on load/error by markLoaded in main.js) */
+.is-skel {
+  background: linear-gradient(100deg, var(--surface) 35%, color-mix(in srgb, var(--text) 7%, var(--surface)) 50%, var(--surface) 65%) var(--surface);
+  background-size: 250% 100%;
+  animation: skel 1.3s linear infinite;
+}
+@keyframes skel { from { background-position: 120% 0; } to { background-position: -20% 0; } }
+/* A button whose content is on its way (e.g. a game loading) */
+button[aria-busy='true'], a[aria-busy='true'] { cursor: progress; opacity: 0.7; }
+button[aria-busy='true']::after, a[aria-busy='true']::after {
+  content: ''; display: inline-block; width: 0.8em; height: 0.8em; margin-left: 0.5em;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  vertical-align: -0.1em; animation: busy 0.7s linear infinite;
+}
+@keyframes busy { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .is-skel, button[aria-busy='true']::after, a[aria-busy='true']::after { animation: none; } }
+@media (hover: none), (pointer: coarse) { .nav__theme, .nav__burger { width: 2.75rem; height: 2.75rem; } }
 .project__media img,
 .project__media video {
   width: 100%; height: 100%;
@@ -820,79 +838,9 @@ html.menu-open { overflow: hidden; }
 .project:hover .project__media video { transform: scale(1.04); }
 .project:hover .project__tag { border-color: var(--muted); color: var(--text); }
 
-/* =====================================================================
-   EXPERTISE PILLARS (Lusion-style numbered rows)
-   ===================================================================== */
-.pillars { border-top: 1px solid var(--line); }
-.pillar {
-  display: grid;
-  grid-template-columns: 4rem minmax(0, 0.95fr) minmax(0, 1.45fr);
-  gap: clamp(1.5rem, 4vw, 4rem);
-  align-items: start;
-  padding-block: clamp(2.25rem, 5.5vh, 3.75rem);
-  border-bottom: 1px solid var(--line);
-}
-.pillar__index { color: var(--accent); padding-top: 0.6rem; }
-.pillar__title {
-  font-size: clamp(1.75rem, 3.2vw, 3rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
-  text-transform: uppercase;
-}
-.pillar__note { margin-top: 0.9rem; color: var(--muted); max-width: 32ch; line-height: 1.6; }
-
-/* Tool chips: brand logo (monochrome, currentColor) + name */
-.pillar__items {
-  display: flex; flex-wrap: wrap;
-  gap: 0.55rem;
-  padding-top: 0.35rem;
-}
-.chip {
-  display: inline-flex; align-items: center; gap: 0.6rem;
-  padding: 0.4rem 0.95rem 0.4rem 0.4rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  color: var(--muted);
-  font-size: 0.975rem;
-  line-height: 1;
-  transition: border-color var(--dur-fast) var(--ease-out),
-              color var(--dur-fast) var(--ease-out),
-              background var(--dur-fast) var(--ease-out),
-              transform var(--dur-fast) var(--ease-out);
-}
-.chip__icon {
-  flex: none;
-  display: grid; place-items: center;
-  width: 1.9rem; height: 1.9rem;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--text) 6%, transparent);
-  color: var(--text);
-}
-.chip__icon svg {
-  width: 1rem; height: 1rem;
-  fill: currentColor;
-  opacity: 0;
-  transform: scale(0.7);
-  transition: opacity 0.4s var(--ease-out), transform 0.5s var(--ease-out);
-}
-.chip__icon.is-loaded svg { opacity: 0.85; transform: none; }
-.chip__mono {
-  font-family: var(--font-mono);
-  font-size: 0.5625rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--muted);
-}
-.pillar:hover .chip { color: var(--text); }
-.chip:hover {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-  transform: translateY(-2px);
-}
-.chip:hover .chip__icon { color: var(--accent); }
-.chip:hover .chip__icon svg { opacity: 1; }
-.chip:hover .chip__mono { color: var(--accent); }
+/* STACK — the periodic table lives in styles/stack.css (lazy). Keep
+   the section from collapsing before it arrives. */
+.stack__grid { min-height: 60vh; }
 
 /* =====================================================================
    JOURNEY — work & education timelines
@@ -951,45 +899,6 @@ html.menu-open { overflow: hidden; }
 }
 .lang__name { font-weight: 500; font-size: 1.125rem; }
 .lang__level { color: var(--muted); text-align: right; }
-
-/* =====================================================================
-   CERTIFICATIONS — cards
-   ===================================================================== */
-.certs__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr));
-  gap: 1.5rem;
-}
-.cert {
-  display: block;
-  height: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: clamp(1.75rem, 3vw, 2.5rem);
-  transition: border-color var(--dur-fast) var(--ease-out),
-              background var(--dur-fast) var(--ease-out);
-}
-.cert:hover { border-color: var(--accent); background: var(--surface); }
-.cert__view {
-  display: inline-block;
-  margin-top: 1.4rem;
-  color: var(--text);
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 0.15rem;
-  transition: color var(--dur-fast) var(--ease-out),
-              border-color var(--dur-fast) var(--ease-out);
-}
-.cert:hover .cert__view { color: var(--accent); border-color: var(--accent); }
-.cert__issuer { color: var(--accent); }
-.cert__name {
-  margin-top: 0.9rem;
-  font-size: clamp(1.35rem, 2.2vw, 1.9rem);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.1;
-}
-.cert__period { display: block; margin-top: 0.6rem; color: var(--muted); }
-.cert__desc { margin-top: 0.9rem; color: var(--muted); }
 
 /* =====================================================================
    FREELANCE — service offer cards
@@ -1387,7 +1296,6 @@ html.menu-open { overflow: hidden; }
    DAY-VIEW DEPTH — on the light ground, borders alone read flat;
    hovered cards get a soft drop shadow (night view keeps borders only)
    ===================================================================== */
-:root[data-theme='light'] .cert:hover,
 :root[data-theme='light'] .service:hover {
   box-shadow: 0 28px 48px -30px rgba(16, 16, 16, 0.35);
 }
@@ -1410,8 +1318,6 @@ html.menu-open { overflow: hidden; }
   .project__index { display: none; }
   .project__media { order: -1; }
   .about__grid { margin-left: 0; }
-  .pillar { grid-template-columns: 3rem minmax(0, 1fr); }
-  .pillar__items { grid-column: 2; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat, .stat + .stat { padding: 2rem 1.25rem 2rem 0; border-left: 0; }
   .stat:nth-child(even) { border-left: 1px solid var(--line); padding-left: 1.25rem; }
@@ -1420,10 +1326,13 @@ html.menu-open { overflow: hidden; }
 
 @media (max-width: 900px) and (min-width: 0px) {
   .journey__grid { grid-template-columns: minmax(0, 1fr); }
-  .hero__aside { display: none; }
 }
+/* The tagline collides with the hero CTA row until there's room */
+@media (max-width: 1100px) { .hero__aside { display: none; } }
 
-@media (max-width: 760px) {
+/* Tablets too: five links + the action buttons don't fit beside the
+   logo below ~900px, so the burger menu takes over there */
+@media (max-width: 900px) {
   .nav__links { display: none; }
   .nav__burger { display: block; }
 }

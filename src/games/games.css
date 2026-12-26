@@ -387,6 +387,17 @@ html.has-cursor .gd .pb__go[aria-disabled='true'] { cursor: progress; }
 .pb.is-cleared .pb__editor, .pb.is-cleared .pb__actions, .pb.is-cleared .pb__feedback,
 .pb.is-done .pb__editor, .pb.is-done .pb__actions, .pb.is-done .pb__feedback, .pb.is-done .agent__intro { display: none; }
 
+/* Touch screens: the window follows the visible area, so the on-screen
+   keyboard never covers it (--vvh/--vvt set by trackKeyboard in main.js) */
+html.vv .gd {
+  inset: var(--vvt, 0px) 0 auto 0;
+  margin: 1rem auto;
+  max-height: calc(var(--vvh, 100dvh) - 2rem);
+}
+@media (max-width: 600px) {
+  html.vv .gd { margin: 0 auto; height: var(--vvh, 100dvh); max-height: var(--vvh, 100dvh); }
+}
+
 /* ---- phones ------------------------------------------------------------- */
 @media (max-width: 600px) {
   .gd { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; }

@@ -1,6 +1,6 @@
 // =====================================================================
 // PROFILE DATA — experience, education, certifications, languages.
-// Rendered into the Journey (04) and Certifications (05) sections.
+// Rendered into the Journey (04) and Certifications (06) sections.
 // Add/remove entries freely; the layout adapts.
 // =====================================================================
 
@@ -43,48 +43,76 @@ export const education = [
 
 // `url` opens in a new tab when the card is clicked — a bundled file in
 // /public/assets/certs/ or an external verification link.
+// Certifications, rendered as a trophy shelf in section 06.
+//   kind     "award" (competitions) | "recognition" | "training"
+//   rank     the short badge on the card ("1st", "3rd place", "Top 12"…)
+//   featured the headline card (one only); `field` = participants beaten
+//   thumb    basename of the previews in /public/assets/certs/thumbs/
+//            (<thumb>-640|1200.avif|webp) — they open in the in-page viewer
+//   project  slug of a project in the Work section, linked from the card
 export const certifications = [
   {
-    name: "Certificate of Appreciation — In-House Project Development",
-    issuer: "Dept. of Networking & Communications · SRMIST",
-    period: "Nov 2026",
-    desc: "Designed and built two full-stack apps for the department (Jul–Nov 2026), in a team of three under Dr. Angayarkanni S A: the NWC Publication Tracker for recording and tracking the department's research publications, and an Interactive Crossword Generator that lets faculty run class puzzles with automated reports on student performance.",
-    url: "/assets/certs/inhouse-project-nwc-srmist.jpg"
-  },
-  {
     name: "1st Place — NitroStack × MCP To The Moon Buildathon",
-    issuer: "NitroStack · SRMIST (806 participants)",
+    issuer: "NitroStack · SRMIST",
     period: "Aug 2026",
+    kind: "award",
+    rank: "1st",
+    featured: true,
+    field: 806,
     desc: "Won the Enterprise AI & Workplace Automation track building Aegis, an MCP server that detects and auto-fixes toxic AI-agent permission combinations, in a 48-hour on-campus build sprint.",
-    url: "https://nitrostack.ai/university/6a4e238c82556efe6ab3cb6f/certificate/6a6af3f7f77f4626aab0f3b8"
+    url: "https://nitrostack.ai/university/6a4e238c82556efe6ab3cb6f/certificate/6a6af3f7f77f4626aab0f3b8",
+    project: "aegis"
   },
   {
     name: "Best Project — The Last CEO",
     issuer: "SRM Insider Community",
     period: "Jun 2026",
+    kind: "award",
+    rank: "Best project",
     desc: "Certificate of Excellence for the best project — Code & Capital · The Last CEO. Credential ID SIC26BPCSWE112.",
-    url: "/assets/certs/best-project-the-last-ceo.pdf"
+    url: "/assets/certs/best-project-the-last-ceo.pdf",
+    thumb: "best-project",
+    project: "the-last-ceo"
   },
   {
-    name: "The Last Commit — Agentic AI Hackathon · 2nd Runner-Up",
+    name: "The Last Commit — Agentic AI Hackathon",
     issuer: "Cherry+ Network · SRMIST",
     period: "Apr 2026",
-    desc: "Placed 2nd runner-up in the agentic AI system challenge, Dept. of Computing Technologies, SRMIST.",
-    url: "/assets/certs/the-last-commit-2nd-runner-up.pdf"
+    kind: "award",
+    rank: "3rd place",
+    desc: "2nd runner-up in the agentic AI system challenge run by the Dept. of Computing Technologies, SRMIST.",
+    url: "/assets/certs/the-last-commit-2nd-runner-up.pdf",
+    thumb: "last-commit"
   },
   {
-    name: "Kernel Panic — Top 12 Teams",
-    issuer: "GDG On Campus SRM · DevFest",
+    name: "Kernel Panic — DevFest On Campus",
+    issuer: "GDG On Campus SRM",
     period: "Apr 2026",
-    desc: "Top 12 teams at Kernel Panic, DevFest On Campus, SRM Institute of Science and Technology.",
-    url: "/assets/certs/kernel-panic-top-12.png"
+    kind: "award",
+    rank: "Top 12",
+    desc: "One of the top 12 teams at Kernel Panic, DevFest On Campus, SRM Institute of Science and Technology.",
+    url: "/assets/certs/kernel-panic-top-12.png",
+    thumb: "kernel-panic"
+  },
+  {
+    name: "Certificate of Appreciation — In-House Project Development",
+    issuer: "Dept. of Networking & Communications · SRMIST",
+    period: "Nov 2026",
+    kind: "recognition",
+    rank: "Appreciation",
+    desc: "Designed and built two full-stack apps for the department (Jul–Nov 2026), in a team of three under Dr. Angayarkanni S A: the NWC Publication Tracker for recording and tracking the department's research publications, and an Interactive Crossword Generator that lets faculty run class puzzles with automated reports on student performance.",
+    url: "/assets/certs/inhouse-project-nwc-srmist.jpg",
+    thumb: "inhouse-nwc"
   },
   {
     name: "Python Software Training",
     issuer: "IIT Hyderabad · ENDURO",
     period: "Oct 2025",
+    kind: "training",
+    rank: "Completed",
     desc: "ENDURO software training & personality development workshop (Aug–Sep 2025). Credential ID EN251770.",
-    url: "/assets/certs/enduro-python-training.pdf"
+    url: "/assets/certs/enduro-python-training.pdf",
+    thumb: "enduro"
   }
 ];
 
@@ -101,7 +129,7 @@ export const languages = [
 export const now = {
   updated: 'Dec 2026',
   rows: [
-    { label: 'building', text: 'Moldea — software that builds itself around the task' },
+    { label: 'building', text: 'A website for a jewellery brand — a freelance project' },
     { label: 'learning', text: 'DSA in C++, and the maths under machine learning' },
     { label: 'listening', text: '' } // e.g. 'Blinding Lights — The Weeknd'
   ]

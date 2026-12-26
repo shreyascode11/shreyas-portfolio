@@ -2,11 +2,12 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Shreyas — AI &amp; Full-Stack Engineer</title>
-  <meta name="description" content="Shreyas makes things for the web — and breaks AI agents on purpose. Agentic AI, RAG systems, 3D web experiences and full-stack engineering. Projects include Level Up at SRM, Aegis and Domain." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+  <title>Shreyas — AI &amp; Full-Stack Developer · SRM Institute of Science and Technology</title>
+  <meta name="description" content="Shreyas — full-stack AI developer and CSE student at SRM Institute of Science and Technology (SRMIST), Chennai. Agentic AI, MCP, RAG, 3D web. 1st place, MCP To The Moon Buildathon." />
   <meta name="author" content="Shreyas" />
   <link rel="canonical" href="https://shreyas-portfolio-virid.vercel.app/" />
+  <link rel="alternate" type="text/markdown" href="/llms.txt" title="llms.txt" />
 
   <!-- Icons / install -->
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -38,12 +39,15 @@
         "@type": "Person",
         "@id": "https://shreyas-portfolio-virid.vercel.app/#person",
         "name": "Shreyas",
+        "alternateName": "shreyascode11",
         "url": "https://shreyas-portfolio-virid.vercel.app/",
+        "mainEntityOfPage": { "@id": "https://shreyas-portfolio-virid.vercel.app/#page" },
         "image": "https://shreyas-portfolio-virid.vercel.app/og.png",
         "email": "mailto:shreoriginal@gmail.com",
         "jobTitle": "Full-Stack & AI Developer",
         "address": { "@type": "PostalAddress", "addressLocality": "Chennai", "addressCountry": "IN" },
-        "alumniOf": { "@type": "CollegeOrUniversity", "name": "SRM Institute of Science and Technology" },
+        "alumniOf": { "@type": "CollegeOrUniversity", "@id": "https://www.srmist.edu.in/#org", "name": "SRM Institute of Science and Technology", "alternateName": "SRMIST", "url": "https://www.srmist.edu.in/", "sameAs": "https://en.wikipedia.org/wiki/SRM_Institute_of_Science_and_Technology" },
+        "affiliation": { "@id": "https://www.srmist.edu.in/#org" },
         "memberOf": { "@type": "Organization", "name": "SRM Insider Community" },
         "knowsAbout": ["Agentic AI", "Retrieval-Augmented Generation", "LangGraph", "Model Context Protocol", "React", "Next.js", "FastAPI", "Three.js", "React Three Fiber", "WebGL", "Web Accessibility", "AWS"],
         "award": [
@@ -56,6 +60,12 @@
           "https://www.linkedin.com/in/shreyas1102/",
           "https://www.instagram.com/_shreyassrivas_/"
         ]
+      },
+      {
+        "@type": "ProfilePage",
+        "@id": "https://shreyas-portfolio-virid.vercel.app/#page",
+        "url": "https://shreyas-portfolio-virid.vercel.app/",
+        "mainEntity": { "@id": "https://shreyas-portfolio-virid.vercel.app/#person" }
       },
       {
         "@type": "WebSite",
@@ -358,7 +368,7 @@
           <span class="section__rule"></span>
         </header>
         <!-- Pillars + icon chips are rendered from /src/data/stack.js -->
-        <ul class="pillars" data-stack-list></ul>
+        <div class="stack__grid" data-stack-list></div>
       </div>
     </section>
 
@@ -441,7 +451,7 @@
           <span class="section__rule"></span>
         </header>
         <!-- Rendered from /src/data/profile.js -->
-        <ul class="certs__grid" data-certs-list></ul>
+        <div class="certs__shelf" data-certs-list></div>
       </div>
     </section>
 
@@ -462,7 +472,7 @@
           I want to hear about it. One email is all it takes.
         </p>
         <!-- Contact form → Google Apps Script web app (see initContactForm in main.js, contact-backend/) -->
-        <form class="cform" data-contact-form data-reveal novalidate>
+        <form class="cform" data-contact-form data-reveal novalidate toolname="send_message_to_shreyas" tooldescription="Draft a message to Shreyas in the contact form; the visitor reviews and sends it.">
           <div class="cform__grid">
             <label class="cform__field">
               <span class="cform__label mono">Name</span>
@@ -470,7 +480,7 @@
             </label>
             <label class="cform__field">
               <span class="cform__label mono">Email</span>
-              <input class="cform__input" type="email" name="email" required autocomplete="email" placeholder="you@example.com" />
+              <input class="cform__input" type="email" name="email" required autocomplete="email" placeholder="you@example.com" toolparamdescription="Reply-to email." />
             </label>
           </div>
           <label class="cform__field">
@@ -478,7 +488,7 @@
             <textarea class="cform__input cform__input--area" name="message" required rows="4" placeholder="A website, an AI agent, an internship, an idea…"></textarea>
           </label>
           <!-- Honeypot — humans never see it, bots fill it -->
-          <input class="cform__hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <input class="cform__hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" toolparamdescription="Spam trap: always leave empty, or the message is discarded." />
           <div class="cform__foot">
             <button class="btn btn--fill" type="submit" data-hover>Send message</button>
             <span class="cform__status mono" data-form-status aria-live="polite"></span>
@@ -499,7 +509,7 @@
         <div class="wordmark" aria-hidden="true"><span class="wordmark__text" data-wordmark>SHREYAS</span></div>
 
         <footer class="footer">
-          <span class="mono">© 2026 Shreyas · <a class="footer__src" href="https://github.com/shreyascode11/shreyas-portfolio" target="_blank" rel="noopener noreferrer" data-hover>Source ↗</a></span>
+          <span class="mono">© 2026 Shreyas · <a class="footer__src" href="https://github.com/shreyascode11/shreyas-portfolio" target="_blank" rel="noopener noreferrer" data-hover>Source ↗</a> · <a class="footer__src" href="/profile/" data-hover>Plain profile</a></span>
           <span class="mono footer__time" data-local-time>Chennai, IN</span>
           <button class="footer__top mono" data-back-to-top data-hover>Back to top ↑</button>
         </footer>

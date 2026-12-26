@@ -239,7 +239,7 @@ export class GamesHub {
     }).join('');
     list.querySelectorAll('[data-ach-play]').forEach((btn) => btn.addEventListener('click', () => {
       this.panel.close();
-      this.openGame(btn.dataset.achPlay);
+      this.openGame(btn.dataset.achPlay, btn);
     }));
     this.panel.querySelector('[data-ach-reward]').hidden = n < BADGES.length;
   }
@@ -282,7 +282,7 @@ export class GamesHub {
       </ol>`;
     q.addEventListener('click', (e) => {
       const b = e.target instanceof Element && e.target.closest('[data-quest-play]');
-      if (b) this.openGame(b.dataset.questPlay);
+      if (b) this.openGame(b.dataset.questPlay, b);
     });
     list.insertAdjacentElement('afterend', q);
     this.quests = q;
