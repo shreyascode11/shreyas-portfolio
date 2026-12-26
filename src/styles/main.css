@@ -1462,4 +1462,7 @@ html.menu-open .totop { opacity: 0; pointer-events: none; }
   }
   .hero__scroll-line::after { animation: none; }
   .marquee__track { animation: none; }
+  /* The rule above gives everything a tiny transition, font-size included,
+     so initWordmark would measure the old size and fit the word wrong */
+  .wordmark__text { transition: none !important; }
 }
