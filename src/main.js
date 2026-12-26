@@ -1516,6 +1516,7 @@ async function boot() {
   let distortion = null;
   let orbit = null;
   let holo = null;
+  let echo = null;
   const companion = { current: null };
   let curtainUp = false; // preloader has exited
 
@@ -1636,6 +1637,7 @@ async function boot() {
   initProjectCountStat();
   setupOrbit(goTo, (o) => (orbit = o));
   setupHologram((h) => (holo = h));
+  setupEcho((e) => (echo = e));
   initProgress();
   initWordmark();
 
@@ -1651,7 +1653,7 @@ async function boot() {
 
   // Only render GL scenes while their sections are (nearly) on screen —
   // no reason to burn GPU at the footer. Marquee pauses offscreen too.
-  const visible = { hero: true, work: true, marquee: true, orbit: false, holo: false };
+  const visible = { hero: true, work: true, marquee: true, orbit: false, holo: false, finale: false };
   const watch = (selector, onChange) => {
     const el = document.querySelector(selector);
     if (!el) return;
@@ -1664,6 +1666,7 @@ async function boot() {
   watch('#work', (v) => (visible.work = v));
   watch('[data-orbit-stage]', (v) => (visible.orbit = v));
   watch('[data-holo]', (v) => (visible.holo = v));
+  watch('[data-finale]', (v) => (visible.finale = v));
   watch('.marquee', (v) => {
     visible.marquee = v;
     document.querySelector('.marquee__track')?.classList.toggle('is-paused', !v);
@@ -1681,6 +1684,7 @@ async function boot() {
     if (visible.work) distortion?.update(time);
     if (visible.orbit) orbit?.update(time);
     if (visible.holo && !reducedMotion) holo?.update(time);
+    if (visible.finale && !echo?.still) echo?.update(time);
     companion.current?.update(time);
     cursor?.update();
   });
@@ -1805,6 +1809,18 @@ function setupHologram(onReady) {
   };
   start();
   wide.addEventListener?.('change', start); // window widened later
+}
+
+// ---------------------------------------------------------------------
+// Line-art echoes behind the closing wordmark, loaded as it comes near.
+// ---------------------------------------------------------------------
+function setupEcho(onReady) {
+  const root = document.querySelector('[data-finale]');
+  if (!root) return;
+  whenNear(root, '100% 0px', { idleFallback: false })
+    .then(() => import('./modules/Echo.js'))
+    .then(({ Echo }) => onReady(new Echo(root, { isTouch, still: reducedMotion || liteDevice })))
+    .catch((err) => console.error('Echo failed:', err));
 }
 
 // ---------------------------------------------------------------------
